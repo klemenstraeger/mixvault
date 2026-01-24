@@ -1,0 +1,64 @@
+{
+	"bundle": {
+		"active": true,
+		"targets": "all",
+		"windows": {
+			"certificateThumbprint": null,
+			"digestAlgorithm": "sha256",
+			"timestampUrl": ""
+		},
+		"icon": [
+			"icons/32x32.png",
+			"icons/128x128.png",
+			"icons/128x128@2x.png",
+			"icons/icon.icns",
+			"icons/icon.ico"
+		],
+		"resources": [],
+		"externalBin": [],
+		"copyright": "",
+		"category": "Music",
+		"shortDescription": "DJ Audio Import Automation",
+		"longDescription": "Automate DJ workflow: fetch tracks from Spotify playlists, search & download from YouTube Music using AI matching, and import to Rekordbox.",
+		"macOS": {},
+		"linux": {
+			"deb": {}
+		}
+	},
+	"build": {
+		"beforeBuildCommand": "bun run generate",
+		"frontendDist": "../dist",
+		"beforeDevCommand": "bun run dev",
+		"devUrl": "http://localhost:3000"
+	},
+	"productName": "MixVault",
+	"version": "0.1.0",
+	"identifier": "com.mixvault.app",
+	"plugins": {
+		"deep-link": {
+			"desktop": {
+				"schemes": ["mixvault"]
+			}
+		}
+	},
+	"app": {
+		"windows": [
+			{
+				"title": "MixVault",
+				"width": 1366,
+				"height": 768,
+				"minWidth": 800,
+				"minHeight": 600,
+				"resizable": true,
+				"fullscreen": false
+			}
+		],
+		"security": {
+			"csp": null,
+			"assetProtocol": {
+				"enable": true,
+				"scope": ["$TEMP/**", "$APPDATA/**", "$HOME/**"]
+			}
+		}
+	}
+}
