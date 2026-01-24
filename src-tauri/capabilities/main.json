@@ -1,0 +1,69 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "main",
+	"description": "Capabilities for MixVault application",
+	"windows": [
+		"main"
+	],
+	"permissions": [
+		"core:path:default",
+		"core:event:default",
+		"core:window:default",
+		"core:app:default",
+		"core:resources:default",
+		"core:menu:default",
+		"core:tray:default",
+		"shell:allow-open",
+		{
+			"identifier": "shell:allow-execute",
+			"allow": [
+				{
+					"name": "exec-sh",
+					"cmd": "sh",
+					"args": [
+						"-c",
+						{
+							"validator": "\\S+"
+						}
+					],
+					"sidecar": false
+				},
+				{
+					"name": "yt-dlp",
+					"cmd": "yt-dlp",
+					"args": true,
+					"sidecar": false
+				},
+				{
+					"name": "ffmpeg",
+					"cmd": "ffmpeg",
+					"args": true,
+					"sidecar": false
+				}
+			]
+		},
+		"notification:default",
+		"os:allow-platform",
+		"os:allow-arch",
+		"os:allow-family",
+		"os:allow-version",
+		"os:allow-locale",
+		"fs:default",
+		"fs:allow-app-read",
+		"fs:allow-app-write",
+		"fs:allow-document-read",
+		"fs:allow-document-write",
+		"fs:allow-home-read",
+		"fs:allow-home-write",
+		"fs:allow-audio-read",
+		"fs:allow-audio-write",
+		"fs:allow-audio-meta",
+		"fs:allow-temp-read",
+		"fs:allow-temp-write",
+		"store:default",
+		"core:webview:allow-create-webview",
+		"core:webview:allow-create-webview-window",
+		"deep-link:default",
+		"dialog:default"
+	]
+}
