@@ -267,7 +267,9 @@ pub async fn download_track(
 
     // Read stdout for progress
     let stdout = child.stdout.take().expect("stdout not captured");
+    let stderr = child.stderr.take().expect("stderr not captured");
     let mut reader = BufReader::new(stdout).lines();
+    let mut stderr_reader = BufReader::new(stderr);
 
     let track_id = request.track_id.clone();
     let app_clone = app.clone();
@@ -293,6 +295,13 @@ pub async fn download_track(
         }
     });
 
+    // Capture stderr in a separate task
+    let stderr_task = tokio::spawn(async move {
+        let mut stderr_output = String::new();
+        let _ = tokio::io::AsyncReadExt::read_to_string(&mut stderr_reader, &mut stderr_output).await;
+        stderr_output
+    });
+
     // Wait for the process to complete with timeout
     let timeout_duration = Duration::from_secs(DOWNLOAD_TIMEOUT_SECS);
     let wait_result = timeout(timeout_duration, child.wait()).await;
@@ -314,12 +323,17 @@ pub async fn download_track(
                     status: "failed".into(),
                 },
             );
+            progress_task.abort();
+            stderr_task.abort();
             return Err(DownloadError::Timeout(DOWNLOAD_TIMEOUT_SECS));
         }
     };
 
-    // Clean up progress task
+    // Clean up background tasks
     progress_task.abort();
+    if status.success() {
+        stderr_task.abort();
+    }
 
     if status.success() {
         // Find the downloaded file
@@ -380,7 +394,25 @@ pub async fn download_track(
             error: None,
         })
     } else {
-        error!("Download failed for: {} - {}", request.artist, request.title);
+        // Capture stderr output for the actual error reason
+        let stderr_output = stderr_task.await.unwrap_or_default();
+        let stderr_trimmed = stderr_output.trim();
+
+        // Extract the most relevant error line (yt-dlp prefixes errors with "ERROR:")
+        let error_detail = stderr_trimmed
+            .lines()
+            .find(|line| line.contains("ERROR:"))
+            .unwrap_or(stderr_trimmed)
+            .trim()
+            .to_string();
+
+        let error_msg = if error_detail.is_empty() {
+            "Download failed (no details from yt-dlp)".to_string()
+        } else {
+            error_detail
+        };
+
+        error!("Download failed for: {} - {} | {}", request.artist, request.title, error_msg);
 
         // Emit progress: failed
         let _ = app.emit(
@@ -396,7 +428,7 @@ pub async fn download_track(
             success: false,
             track_id: request.track_id,
             local_path: None,
-            error: Some("Download failed".into()),
+            error: Some(error_msg),
         })
     }
 }

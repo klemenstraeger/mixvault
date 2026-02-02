@@ -30,15 +30,23 @@ serde_json = "1"
 rbox = "0.1"
 anyhow = "1"
 thiserror = "2"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "time"] }
+tokio = { version = "1", features = [
+  "rt-multi-thread",
+  "macros",
+  "process",
+  "io-util",
+  "time"
+] }
 dirs = "5"
 chrono = "0.4"
 tracing = "0.1"
 tracing-subscriber = "0.3"
+fix-path-env = { git = "https://github.com/tauri-apps/fix-path-env-rs", version = "0.0.0" }
 
 [dependencies.tauri]
 version = "2.9.4"
-features = ["protocol-asset",
+features = [
+  "protocol-asset",
   "tray-icon",
   "unstable"
 ]

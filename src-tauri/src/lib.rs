@@ -7,12 +7,14 @@ use tauri::{
 };
 use tracing::{error, info, warn};
 
-mod cuepoints;
 mod download;
 mod rekordbox;
 mod spectrogram;
 
 pub fn run() {
+    // Fix PATH env so GUI apps can find Homebrew binaries (yt-dlp, ffmpeg)
+    let _ = fix_path_env::fix();
+
     // Initialize tracing for structured logging
     tracing_subscriber::fmt::init();
 
@@ -83,9 +85,6 @@ pub fn run() {
             rekordbox::get_rekordbox_tracks,
             rekordbox::is_rekordbox_running,
             rekordbox::import_tracks_to_rekordbox,
-            cuepoints::get_track_cuepoints,
-            cuepoints::get_all_cuepoints,
-            cuepoints::get_track_with_cues,
             download::check_download_dependencies,
             download::download_track,
             download::download_tracks,

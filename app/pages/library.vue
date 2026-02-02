@@ -2,8 +2,12 @@
 	<div class="py-6">
 		<div class="flex items-center justify-between mb-6">
 			<div>
-				<h1 class="text-2xl font-bold mb-2">Library</h1>
-				<p class="text-muted">{{ tracksStore.tracks.length }} tracks in your library</p>
+				<h1 class="text-2xl font-bold mb-2">
+					Library
+				</h1>
+				<p class="text-muted">
+					{{ tracksStore.tracks.length }} tracks in your library
+				</p>
 			</div>
 			<div class="flex gap-2">
 				<UButton
@@ -82,8 +86,12 @@
 
 					<template #title-cell="{ row }">
 						<div class="min-w-0">
-							<div class="font-medium truncate">{{ row.original.title }}</div>
-							<div class="text-sm text-muted truncate">{{ row.original.artist || '-' }}</div>
+							<div class="font-medium truncate">
+								{{ row.original.title }}
+							</div>
+							<div class="text-sm text-muted truncate">
+								{{ row.original.artist || '-' }}
+							</div>
 						</div>
 					</template>
 
@@ -193,7 +201,9 @@
 			<template #content>
 				<UCard>
 					<template #header>
-						<h3 class="font-semibold">Export to Rekordbox</h3>
+						<h3 class="font-semibold">
+							Export to Rekordbox
+						</h3>
 					</template>
 					<div class="space-y-4">
 						<UAlert
@@ -204,13 +214,19 @@
 							description="Please close Rekordbox before importing tracks."
 						/>
 						<div v-else>
-							<p class="mb-4">Ready to export {{ tracksToExport.length }} tracks to Rekordbox.</p>
-							<p class="text-sm text-muted">Make sure Rekordbox is closed before proceeding.</p>
+							<p class="mb-4">
+								Ready to export {{ tracksToExport.length }} tracks to Rekordbox.
+							</p>
+							<p class="text-sm text-muted">
+								Make sure Rekordbox is closed before proceeding.
+							</p>
 						</div>
 					</div>
 					<template #footer>
 						<div class="flex justify-end gap-2">
-							<UButton variant="outline" @click="showExportModal = false">Cancel</UButton>
+							<UButton variant="outline" @click="showExportModal = false">
+								Cancel
+							</UButton>
 							<UButton
 								:disabled="rekordbox.status.value?.rekordbox_running"
 								:loading="rekordbox.isLoading.value"
@@ -227,361 +243,361 @@
 </template>
 
 <script lang="ts" setup>
-import { open } from '@tauri-apps/plugin-shell'
-import type { Track, TrackStatus } from '~/types/track'
-import type { TableColumn, TableSort } from '@nuxt/ui'
+	import type { TableColumn, TableSort } from "@nuxt/ui";
+	import type { Track, TrackStatus } from "~/types/track";
+	import { open } from "@tauri-apps/plugin-shell";
 
-const tracksStore = useTracksStore()
-const rekordbox = useRekordbox()
-const downloader = useDownloader()
-const trackStatus = useTrackStatus()
-const notify = useNotifications()
+	const tracksStore = useTracksStore();
+	const rekordbox = useRekordbox();
+	const downloader = useDownloader();
+	const trackStatus = useTrackStatus();
+	const notify = useNotifications();
 
-const filterStatus = ref<TrackStatus | 'all'>('all')
-const searchQuery = ref('')
-const selectedTracks = ref<string[]>([])
-const downloadingTrack = ref<string | null>(null)
+	const filterStatus = ref<TrackStatus | "all">("all");
+	const searchQuery = ref("");
+	const selectedTracks = ref<string[]>([]);
+	const downloadingTrack = ref<string | null>(null);
 
-const showDeleteModal = ref(false)
-const trackToDelete = ref<Track | null>(null)
+	const showDeleteModal = ref(false);
+	const trackToDelete = ref<Track | null>(null);
 
-const showExportModal = ref(false)
-const tracksToExport = ref<Track[]>([])
+	const showExportModal = ref(false);
+	const tracksToExport = ref<Track[]>([]);
 
-// Pagination
-const PAGE_SIZE = 50
-const displayCount = ref(PAGE_SIZE)
+	// Pagination
+	const PAGE_SIZE = 50;
+	const displayCount = ref(PAGE_SIZE);
 
-// Sorting
-const sort = ref<TableSort>({ column: 'createdAt', direction: 'desc' })
+	// Sorting
+	const sort = ref<TableSort>({ column: "createdAt", direction: "desc" });
 
-// Table columns
-const columns: TableColumn<Track>[] = [
-	{
-		id: 'checkbox',
-		label: '',
-		class: 'w-10'
-	},
-	{
-		id: 'title',
-		accessorKey: 'title',
-		header: 'Title / Artist',
-		sortable: true,
-		class: 'min-w-[200px]'
-	},
-	{
-		id: 'album',
-		accessorKey: 'album',
-		header: 'Album',
-		sortable: true,
-		class: 'w-[120px]'
-	},
-	{
-		id: 'duration',
-		accessorKey: 'duration',
-		header: 'Time',
-		sortable: true,
-		class: 'w-[70px]'
-	},
-	{
-		id: 'bpm',
-		accessorKey: 'bpm',
-		header: 'BPM',
-		sortable: true,
-		class: 'w-[55px]'
-	},
-	{
-		id: 'key',
-		accessorKey: 'key',
-		header: 'Key',
-		sortable: true,
-		class: 'w-[55px]'
-	},
-	{
-		id: 'status',
-		accessorKey: 'status',
-		header: 'Status',
-		sortable: true,
-		class: 'w-[90px]'
-	},
-	{
-		id: 'createdAt',
-		accessorKey: 'createdAt',
-		header: 'Added',
-		sortable: true,
-		class: 'w-[90px]'
-	},
-	{
-		id: 'actions',
-		label: '',
-		class: 'w-[100px]'
-	}
-]
+	// Table columns
+	const columns: TableColumn<Track>[] = [
+		{
+			id: "checkbox",
+			label: "",
+			class: "w-10"
+		},
+		{
+			id: "title",
+			accessorKey: "title",
+			header: "Title / Artist",
+			sortable: true,
+			class: "min-w-[200px]"
+		},
+		{
+			id: "album",
+			accessorKey: "album",
+			header: "Album",
+			sortable: true,
+			class: "w-[120px]"
+		},
+		{
+			id: "duration",
+			accessorKey: "duration",
+			header: "Time",
+			sortable: true,
+			class: "w-[70px]"
+		},
+		{
+			id: "bpm",
+			accessorKey: "bpm",
+			header: "BPM",
+			sortable: true,
+			class: "w-[55px]"
+		},
+		{
+			id: "key",
+			accessorKey: "key",
+			header: "Key",
+			sortable: true,
+			class: "w-[55px]"
+		},
+		{
+			id: "status",
+			accessorKey: "status",
+			header: "Status",
+			sortable: true,
+			class: "w-[90px]"
+		},
+		{
+			id: "createdAt",
+			accessorKey: "createdAt",
+			header: "Added",
+			sortable: true,
+			class: "w-[90px]"
+		},
+		{
+			id: "actions",
+			label: "",
+			class: "w-[100px]"
+		}
+	];
 
-const statusOptions = [
-	{ label: 'All', value: 'all' },
-	{ label: 'Existing', value: 'existing' },
-	{ label: 'New', value: 'new' },
-	{ label: 'Matched', value: 'matched' },
-	{ label: 'Downloaded', value: 'downloaded' },
-	{ label: 'Imported', value: 'imported' }
-]
+	const statusOptions = [
+		{ label: "All", value: "all" },
+		{ label: "Existing", value: "existing" },
+		{ label: "New", value: "new" },
+		{ label: "Matched", value: "matched" },
+		{ label: "Downloaded", value: "downloaded" },
+		{ label: "Imported", value: "imported" }
+	];
 
-// Reset pagination when filters or sorting change
-watch([filterStatus, searchQuery, sort], () => {
-	displayCount.value = PAGE_SIZE
-})
+	// Reset pagination when filters or sorting change
+	watch([filterStatus, searchQuery, sort], () => {
+		displayCount.value = PAGE_SIZE;
+	});
 
-function handleSort(newSort: TableSort) {
-	sort.value = newSort
-}
-
-const filteredTracks = computed(() => {
-	let tracks = [...tracksStore.tracks]
-
-	// Filter by status
-	if (filterStatus.value !== 'all') {
-		tracks = tracks.filter(t => t.status === filterStatus.value)
+	function handleSort(newSort: TableSort) {
+		sort.value = newSort;
 	}
 
-	// Filter by search query
-	if (searchQuery.value) {
-		const query = searchQuery.value.toLowerCase()
-		tracks = tracks.filter(t =>
-			t.title.toLowerCase().includes(query) ||
-			(t.artist?.toLowerCase() || '').includes(query) ||
-			(t.album?.toLowerCase() || '').includes(query) ||
-			(t.key?.toLowerCase() || '').includes(query) ||
-			(t.genre?.toLowerCase() || '').includes(query)
-		)
+	const filteredTracks = computed(() => {
+		let tracks = [...tracksStore.tracks];
+
+		// Filter by status
+		if (filterStatus.value !== "all") {
+			tracks = tracks.filter((t) => t.status === filterStatus.value);
+		}
+
+		// Filter by search query
+		if (searchQuery.value) {
+			const query = searchQuery.value.toLowerCase();
+			tracks = tracks.filter((t) =>
+				t.title.toLowerCase().includes(query)
+				|| (t.artist?.toLowerCase() || "").includes(query)
+				|| (t.album?.toLowerCase() || "").includes(query)
+				|| (t.key?.toLowerCase() || "").includes(query)
+				|| (t.genre?.toLowerCase() || "").includes(query)
+			);
+		}
+
+		// Sort tracks
+		if (sort.value.column) {
+			tracks.sort((a, b) => {
+				let aVal: string | number | null = null;
+				let bVal: string | number | null = null;
+
+				switch (sort.value.column) {
+				case "title":
+					aVal = a.title.toLowerCase();
+					bVal = b.title.toLowerCase();
+					break;
+				case "album":
+					aVal = a.album?.toLowerCase() || "";
+					bVal = b.album?.toLowerCase() || "";
+					break;
+				case "duration":
+					aVal = a.duration || 0;
+					bVal = b.duration || 0;
+					break;
+				case "bpm":
+					aVal = a.bpm || 0;
+					bVal = b.bpm || 0;
+					break;
+				case "key":
+					aVal = a.key || "";
+					bVal = b.key || "";
+					break;
+				case "status":
+					aVal = a.status;
+					bVal = b.status;
+					break;
+				case "createdAt":
+					aVal = new Date(a.createdAt).getTime();
+					bVal = new Date(b.createdAt).getTime();
+					break;
+				}
+
+				if (aVal === null || bVal === null) return 0;
+				if (aVal < bVal) return sort.value.direction === "asc" ? -1 : 1;
+				if (aVal > bVal) return sort.value.direction === "asc" ? 1 : -1;
+				return 0;
+			});
+		}
+
+		return tracks;
+	});
+
+	// Paginated tracks for display
+	const paginatedTracks = computed(() => {
+		return filteredTracks.value.slice(0, displayCount.value);
+	});
+
+	const hasMoreTracks = computed(() => {
+		return displayCount.value < filteredTracks.value.length;
+	});
+
+	const remainingCount = computed(() => {
+		return filteredTracks.value.length - displayCount.value;
+	});
+
+	// Selection helpers
+	const allSelected = computed(() => {
+		return paginatedTracks.value.length > 0
+			&& paginatedTracks.value.every((t) => selectedTracks.value.includes(t.id));
+	});
+
+	const someSelected = computed(() => {
+		return paginatedTracks.value.some((t) => selectedTracks.value.includes(t.id));
+	});
+
+	function loadMore() {
+		displayCount.value = Math.min(
+			displayCount.value + PAGE_SIZE,
+			filteredTracks.value.length
+		);
 	}
 
-	// Sort tracks
-	if (sort.value.column) {
-		tracks.sort((a, b) => {
-			let aVal: string | number | null = null
-			let bVal: string | number | null = null
+	const downloadedTracks = computed(() =>
+		tracksStore.tracks.filter((t) => t.status === "downloaded")
+	);
 
-			switch (sort.value.column) {
-				case 'title':
-					aVal = a.title.toLowerCase()
-					bVal = b.title.toLowerCase()
-					break
-				case 'album':
-					aVal = a.album?.toLowerCase() || ''
-					bVal = b.album?.toLowerCase() || ''
-					break
-				case 'duration':
-					aVal = a.duration || 0
-					bVal = b.duration || 0
-					break
-				case 'bpm':
-					aVal = a.bpm || 0
-					bVal = b.bpm || 0
-					break
-				case 'key':
-					aVal = a.key || ''
-					bVal = b.key || ''
-					break
-				case 'status':
-					aVal = a.status
-					bVal = b.status
-					break
-				case 'createdAt':
-					aVal = new Date(a.createdAt).getTime()
-					bVal = new Date(b.createdAt).getTime()
-					break
-			}
-
-			if (aVal === null || bVal === null) return 0
-			if (aVal < bVal) return sort.value.direction === 'asc' ? -1 : 1
-			if (aVal > bVal) return sort.value.direction === 'asc' ? 1 : -1
-			return 0
+	const canDownloadSelected = computed(() =>
+		selectedTracks.value.some((id) => {
+			const track = tracksStore.tracks.find((t) => t.id === id);
+			return track?.status === "matched" && track.youtubeId && !track.localPath;
 		})
+	);
+
+	const canExportSelected = computed(() =>
+		selectedTracks.value.some((id) => {
+			const track = tracksStore.tracks.find((t) => t.id === id);
+			return track?.localPath && track.status === "downloaded";
+		})
+	);
+
+	onMounted(async () => {
+		await tracksStore.loadTracks();
+	});
+
+	function toggleTrack(id: string) {
+		const index = selectedTracks.value.indexOf(id);
+		if (index >= 0) {
+			selectedTracks.value.splice(index, 1);
+		} else {
+			selectedTracks.value.push(id);
+		}
 	}
 
-	return tracks
-})
-
-// Paginated tracks for display
-const paginatedTracks = computed(() => {
-	return filteredTracks.value.slice(0, displayCount.value)
-})
-
-const hasMoreTracks = computed(() => {
-	return displayCount.value < filteredTracks.value.length
-})
-
-const remainingCount = computed(() => {
-	return filteredTracks.value.length - displayCount.value
-})
-
-// Selection helpers
-const allSelected = computed(() => {
-	return paginatedTracks.value.length > 0 &&
-		paginatedTracks.value.every(t => selectedTracks.value.includes(t.id))
-})
-
-const someSelected = computed(() => {
-	return paginatedTracks.value.some(t => selectedTracks.value.includes(t.id))
-})
-
-function loadMore() {
-	displayCount.value = Math.min(
-		displayCount.value + PAGE_SIZE,
-		filteredTracks.value.length
-	)
-}
-
-const downloadedTracks = computed(() =>
-	tracksStore.tracks.filter(t => t.status === 'downloaded')
-)
-
-const canDownloadSelected = computed(() =>
-	selectedTracks.value.some(id => {
-		const track = tracksStore.tracks.find(t => t.id === id)
-		return track?.status === 'matched' && track.youtubeId && !track.localPath
-	})
-)
-
-const canExportSelected = computed(() =>
-	selectedTracks.value.some(id => {
-		const track = tracksStore.tracks.find(t => t.id === id)
-		return track?.localPath && track.status === 'downloaded'
-	})
-)
-
-onMounted(async () => {
-	await tracksStore.loadTracks()
-})
-
-function toggleTrack(id: string) {
-	const index = selectedTracks.value.indexOf(id)
-	if (index >= 0) {
-		selectedTracks.value.splice(index, 1)
-	} else {
-		selectedTracks.value.push(id)
+	function toggleAllVisible(selected: boolean) {
+		if (selected) {
+			const ids = paginatedTracks.value.map((t) => t.id);
+			selectedTracks.value = [...new Set([...selectedTracks.value, ...ids])];
+		} else {
+			const ids = new Set(paginatedTracks.value.map((t) => t.id));
+			selectedTracks.value = selectedTracks.value.filter((id) => !ids.has(id));
+		}
 	}
-}
 
-function toggleAllVisible(selected: boolean) {
-	if (selected) {
-		const ids = paginatedTracks.value.map(t => t.id)
-		selectedTracks.value = [...new Set([...selectedTracks.value, ...ids])]
-	} else {
-		const ids = new Set(paginatedTracks.value.map(t => t.id))
-		selectedTracks.value = selectedTracks.value.filter(id => !ids.has(id))
+	function clearSelection() {
+		selectedTracks.value = [];
 	}
-}
 
-function clearSelection() {
-	selectedTracks.value = []
-}
-
-function formatDuration(ms: number | null): string {
-	if (!ms) return '-'
-	const totalSeconds = Math.floor(ms / 1000)
-	const minutes = Math.floor(totalSeconds / 60)
-	const seconds = totalSeconds % 60
-	return `${minutes}:${seconds.toString().padStart(2, '0')}`
-}
-
-function formatDate(dateStr: string): string {
-	const date = new Date(dateStr)
-	return date.toLocaleDateString('en-US', {
-		month: 'short',
-		day: 'numeric',
-		year: '2-digit'
-	})
-}
-
-async function downloadSingleTrack(track: Track) {
-	downloadingTrack.value = track.id
-	try {
-		await downloader.downloadTrack(track)
-		notify.success(`Downloaded "${track.title}"`)
-	} catch (e) {
-		notify.error(`Failed to download "${track.title}"`)
-	} finally {
-		downloadingTrack.value = null
+	function formatDuration(ms: number | null): string {
+		if (!ms) return "-";
+		const totalSeconds = Math.floor(ms / 1000);
+		const minutes = Math.floor(totalSeconds / 60);
+		const seconds = totalSeconds % 60;
+		return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 	}
-}
 
-async function downloadSelected() {
-	const tracks = tracksStore.tracks.filter(t =>
-		selectedTracks.value.includes(t.id) &&
-		t.status === 'matched' &&
-		t.youtubeId &&
-		!t.localPath
-	)
-	await downloader.downloadTracks(tracks)
-	notify.success(`Downloaded ${tracks.length} tracks`)
-	clearSelection()
-}
-
-async function openInFinder(path: string) {
-	const folder = path.substring(0, path.lastIndexOf('/'))
-	await open(folder)
-}
-
-function confirmDelete(track: Track) {
-	trackToDelete.value = track
-	showDeleteModal.value = true
-}
-
-async function deleteTrack() {
-	if (trackToDelete.value) {
-		await tracksStore.removeTrack(trackToDelete.value.id)
-		notify.success(`Deleted "${trackToDelete.value.title}"`)
+	function formatDate(dateStr: string): string {
+		const date = new Date(dateStr);
+		return date.toLocaleDateString("en-US", {
+			month: "short",
+			day: "numeric",
+			year: "2-digit"
+		});
 	}
-	showDeleteModal.value = false
-	trackToDelete.value = null
-}
 
-async function deleteSelected() {
-	for (const id of selectedTracks.value) {
-		await tracksStore.removeTrack(id)
+	async function downloadSingleTrack(track: Track) {
+		downloadingTrack.value = track.id;
+		try {
+			await downloader.downloadTrack(track);
+			notify.success(`Downloaded "${track.title}"`);
+		} catch (e) {
+			notify.error(`Failed to download "${track.title}"`);
+		} finally {
+			downloadingTrack.value = null;
+		}
 	}
-	notify.success(`Deleted ${selectedTracks.value.length} tracks`)
-	clearSelection()
-}
 
-async function syncFromRekordbox() {
-	try {
-		const count = await rekordbox.syncFromRekordbox()
-		notify.success(`Synced ${count} tracks from Rekordbox`)
-	} catch (e) {
-		notify.error('Failed to sync from Rekordbox')
-		console.error('Failed to sync from Rekordbox:', e)
+	async function downloadSelected() {
+		const tracks = tracksStore.tracks.filter((t) =>
+			selectedTracks.value.includes(t.id)
+			&& t.status === "matched"
+			&& t.youtubeId
+			&& !t.localPath
+		);
+		await downloader.downloadTracks(tracks);
+		notify.success(`Downloaded ${tracks.length} tracks`);
+		clearSelection();
 	}
-}
 
-async function exportToRekordbox() {
-	tracksToExport.value = downloadedTracks.value
-	await rekordbox.checkStatus()
-	showExportModal.value = true
-}
-
-async function exportSelected() {
-	const tracks = tracksStore.tracks.filter(t =>
-		selectedTracks.value.includes(t.id) &&
-		t.localPath &&
-		t.status === 'downloaded'
-	)
-	tracksToExport.value = tracks
-	await rekordbox.checkStatus()
-	showExportModal.value = true
-}
-
-async function doExport() {
-	try {
-		const result = await rekordbox.importToRekordbox(tracksToExport.value)
-		notify.success(`Exported ${tracksToExport.value.length} tracks to Rekordbox`)
-		showExportModal.value = false
-		clearSelection()
-	} catch (e) {
-		notify.error('Failed to export to Rekordbox')
-		console.error('Failed to export:', e)
+	async function openInFinder(path: string) {
+		const folder = path.substring(0, path.lastIndexOf("/"));
+		await open(folder);
 	}
-}
+
+	function confirmDelete(track: Track) {
+		trackToDelete.value = track;
+		showDeleteModal.value = true;
+	}
+
+	async function deleteTrack() {
+		if (trackToDelete.value) {
+			await tracksStore.removeTrack(trackToDelete.value.id);
+			notify.success(`Deleted "${trackToDelete.value.title}"`);
+		}
+		showDeleteModal.value = false;
+		trackToDelete.value = null;
+	}
+
+	async function deleteSelected() {
+		for (const id of selectedTracks.value) {
+			await tracksStore.removeTrack(id);
+		}
+		notify.success(`Deleted ${selectedTracks.value.length} tracks`);
+		clearSelection();
+	}
+
+	async function syncFromRekordbox() {
+		try {
+			const count = await rekordbox.syncFromRekordbox();
+			notify.success(`Synced ${count} tracks from Rekordbox`);
+		} catch (e) {
+			notify.error("Failed to sync from Rekordbox");
+			console.error("Failed to sync from Rekordbox:", e);
+		}
+	}
+
+	async function exportToRekordbox() {
+		tracksToExport.value = downloadedTracks.value;
+		await rekordbox.checkStatus();
+		showExportModal.value = true;
+	}
+
+	async function exportSelected() {
+		const tracks = tracksStore.tracks.filter((t) =>
+			selectedTracks.value.includes(t.id)
+			&& t.localPath
+			&& t.status === "downloaded"
+		);
+		tracksToExport.value = tracks;
+		await rekordbox.checkStatus();
+		showExportModal.value = true;
+	}
+
+	async function doExport() {
+		try {
+			const result = await rekordbox.importToRekordbox(tracksToExport.value);
+			notify.success(`Exported ${tracksToExport.value.length} tracks to Rekordbox`);
+			showExportModal.value = false;
+			clearSelection();
+		} catch (e) {
+			notify.error("Failed to export to Rekordbox");
+			console.error("Failed to export:", e);
+		}
+	}
 </script>

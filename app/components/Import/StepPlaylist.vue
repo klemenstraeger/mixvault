@@ -3,8 +3,12 @@
 		<!-- Not authenticated -->
 		<div v-if="!isAuthenticated" class="text-center py-12">
 			<UIcon name="logos:spotify-icon" class="size-16 mx-auto mb-4" />
-			<h3 class="text-xl font-semibold mb-2">Connect to Spotify</h3>
-			<p class="text-muted mb-6">Sign in with your Spotify account to access your playlists.</p>
+			<h3 class="text-xl font-semibold mb-2">
+				Connect to Spotify
+			</h3>
+			<p class="text-muted mb-6">
+				Sign in with your Spotify account to access your playlists.
+			</p>
 			<UButton
 				icon="logos:spotify-icon"
 				size="lg"
@@ -20,7 +24,9 @@
 			<!-- Selected playlist view -->
 			<div v-if="selectedPlaylist && !showSelector" class="space-y-4">
 				<div class="flex items-center justify-between">
-					<h3 class="text-lg font-semibold">Selected Playlist</h3>
+					<h3 class="text-lg font-semibold">
+						Selected Playlist
+					</h3>
 					<UButton variant="ghost" size="sm" @click="$emit('showSelector')">
 						<UIcon name="lucide:repeat" class="size-4 mr-2" />
 						Change Playlist
@@ -32,15 +38,21 @@
 						v-if="selectedPlaylist.imageUrl"
 						:src="selectedPlaylist.imageUrl"
 						class="size-20 rounded object-cover"
-					/>
+					>
 					<div v-else class="size-20 rounded bg-muted flex items-center justify-center">
 						<UIcon name="lucide:music" class="size-10 text-muted" />
 					</div>
 					<div class="flex-1 min-w-0">
-						<div class="text-lg font-medium truncate">{{ selectedPlaylist.name }}</div>
-						<div class="text-sm text-muted">{{ selectedPlaylist.trackCount }} tracks</div>
+						<div class="text-lg font-medium truncate">
+							{{ selectedPlaylist.name }}
+						</div>
+						<div class="text-sm text-muted">
+							{{ selectedPlaylist.trackCount }} tracks
+						</div>
 						<div v-if="isDefaultPlaylist" class="mt-1">
-							<UBadge variant="subtle" size="sm">Default Playlist</UBadge>
+							<UBadge variant="subtle" size="sm">
+								Default Playlist
+							</UBadge>
 						</div>
 					</div>
 					<UIcon name="lucide:check-circle" class="size-8 text-primary shrink-0" />
@@ -54,7 +66,9 @@
 			<!-- Playlist selector -->
 			<div v-else>
 				<div class="flex items-center justify-between">
-					<h3 class="text-lg font-semibold">Select a Playlist</h3>
+					<h3 class="text-lg font-semibold">
+						Select a Playlist
+					</h3>
 					<div class="flex gap-2">
 						<UButton
 							v-if="isDefaultPlaylist && showSelector"
@@ -92,14 +106,20 @@
 							v-if="playlist.imageUrl"
 							:src="playlist.imageUrl"
 							class="size-16 rounded object-cover"
-						/>
+						>
 						<div v-else class="size-16 rounded bg-muted flex items-center justify-center">
 							<UIcon name="lucide:music" class="size-8 text-muted" />
 						</div>
 						<div class="flex-1 min-w-0">
-							<div class="font-medium truncate">{{ playlist.name }}</div>
-							<div class="text-sm text-muted">{{ playlist.trackCount }} tracks</div>
-							<div class="text-xs text-muted truncate">{{ playlist.owner }}</div>
+							<div class="font-medium truncate">
+								{{ playlist.name }}
+							</div>
+							<div class="text-sm text-muted">
+								{{ playlist.trackCount }} tracks
+							</div>
+							<div class="text-xs text-muted truncate">
+								{{ playlist.owner }}
+							</div>
 						</div>
 						<UIcon
 							v-if="selectedPlaylist?.id === playlist.id"
@@ -114,23 +134,23 @@
 </template>
 
 <script lang="ts" setup>
-import type { SpotifyPlaylist } from '~/types/track'
+	import type { SpotifyPlaylist } from "~/types/track";
 
-defineProps<{
-	isAuthenticated: boolean
-	isConnecting: boolean
-	isLoading: boolean
-	playlists: SpotifyPlaylist[]
-	selectedPlaylist: SpotifyPlaylist | null
-	showSelector: boolean
-	isDefaultPlaylist: boolean
-}>()
+	defineProps<{
+		isAuthenticated: boolean
+		isConnecting: boolean
+		isLoading: boolean
+		playlists: SpotifyPlaylist[]
+		selectedPlaylist: SpotifyPlaylist | null
+		showSelector: boolean
+		isDefaultPlaylist: boolean
+	}>();
 
-defineEmits<{
-	connect: []
-	refresh: []
-	select: [playlist: SpotifyPlaylist]
-	showSelector: []
-	hideSelector: []
-}>()
+	defineEmits<{
+		connect: []
+		refresh: []
+		select: [playlist: SpotifyPlaylist]
+		showSelector: []
+		hideSelector: []
+	}>();
 </script>

@@ -5,7 +5,9 @@
 			class="size-8 mb-4"
 			:class="[spinning ? 'animate-spin' : '', iconClass]"
 		/>
-		<p v-if="message" class="text-muted">{{ message }}</p>
+		<p v-if="message" class="text-muted">
+			{{ message }}
+		</p>
 		<UProgress
 			v-if="progress !== undefined"
 			:value="progress"
@@ -16,16 +18,16 @@
 </template>
 
 <script lang="ts" setup>
-withDefaults(defineProps<{
-	icon?: string
-	message?: string
-	progress?: number
-	indeterminate?: boolean
-	spinning?: boolean
-	iconClass?: string
-}>(), {
-	icon: 'lucide:loader-2',
-	spinning: true,
-	indeterminate: false
-})
+	withDefaults(defineProps<{
+		icon?: string
+		message?: string
+		progress?: number
+		indeterminate?: boolean
+		spinning?: boolean
+		iconClass?: string
+	}>(), {
+		icon: "lucide:loader-2",
+		spinning: true,
+		indeterminate: false
+	});
 </script>

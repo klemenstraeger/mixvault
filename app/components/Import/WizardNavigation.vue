@@ -24,20 +24,20 @@
 </template>
 
 <script lang="ts" setup>
-withDefaults(defineProps<{
-	showBack: boolean
-	showNext: boolean
-	canProceed: boolean
-	loading: boolean
-	disabled: boolean
-	nextLabel: string
-	nextIcon?: string
-}>(), {
-	nextIcon: 'lucide:arrow-right'
-})
+	withDefaults(defineProps<{
+		showBack: boolean
+		showNext: boolean
+		canProceed: boolean
+		loading: boolean
+		disabled: boolean
+		nextLabel: string
+		nextIcon?: string
+	}>(), {
+		nextIcon: "lucide:arrow-right"
+	});
 
-defineEmits<{
-	back: []
-	next: []
-}>()
+	defineEmits<{
+		back: []
+		next: []
+	}>();
 </script>

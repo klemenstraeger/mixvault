@@ -1,8 +1,12 @@
 <template>
 	<div class="py-6">
 		<div class="mb-6">
-			<h1 class="text-2xl font-bold mb-2">Settings</h1>
-			<p class="text-muted">Configure MixVault preferences</p>
+			<h1 class="text-2xl font-bold mb-2">
+				Settings
+			</h1>
+			<p class="text-muted">
+				Configure MixVault preferences
+			</p>
 		</div>
 
 		<div class="space-y-6 max-w-2xl">
@@ -97,13 +101,17 @@
 									v-if="defaultPlaylist.imageUrl"
 									:src="defaultPlaylist.imageUrl"
 									class="size-12 rounded object-cover"
-								/>
+								>
 								<div v-else class="size-12 rounded bg-muted flex items-center justify-center">
 									<UIcon name="lucide:music" class="size-6 text-muted" />
 								</div>
 								<div class="flex-1 min-w-0">
-									<div class="font-medium truncate">{{ defaultPlaylist.name }}</div>
-									<div class="text-sm text-muted">Default playlist</div>
+									<div class="font-medium truncate">
+										{{ defaultPlaylist.name }}
+									</div>
+									<div class="text-sm text-muted">
+										Default playlist
+									</div>
 								</div>
 								<UButton
 									variant="ghost"
@@ -114,8 +122,8 @@
 							</div>
 							<UButton
 								variant="outline"
-								@click="showPlaylistModal = true"
 								:loading="loadingPlaylists"
+								@click="showPlaylistModal = true"
 							>
 								<UIcon name="lucide:list-music" class="size-4 mr-2" />
 								{{ defaultPlaylist ? 'Change Playlist' : 'Select Playlist' }}
@@ -136,24 +144,12 @@
 				<div class="space-y-4">
 					<div class="flex items-center justify-between">
 						<div>
-							<div class="font-medium">Auto-match tracks</div>
-							<div class="text-sm text-muted">Automatically match new tracks using AI</div>
-						</div>
-						<USwitch v-model="settings.autoMatch" />
-					</div>
-
-					<div class="flex items-center justify-between">
-						<div>
-							<div class="font-medium">Auto-download high confidence matches</div>
-							<div class="text-sm text-muted">Automatically download tracks with high confidence matches</div>
-						</div>
-						<USwitch v-model="settings.autoDownload" />
-					</div>
-
-					<div class="flex items-center justify-between">
-						<div>
-							<div class="font-medium">Quality check after download</div>
-							<div class="text-sm text-muted">Show spectrogram to verify audio quality before saving</div>
+							<div class="font-medium">
+								Quality check after download
+							</div>
+							<div class="text-sm text-muted">
+								Show spectrogram to verify audio quality before saving
+							</div>
 						</div>
 						<USwitch v-model="settings.qualityCheckEnabled" />
 					</div>
@@ -224,7 +220,9 @@
 				<div class="space-y-4">
 					<div class="flex items-center justify-between">
 						<div>
-							<div class="font-medium">Rekordbox Status</div>
+							<div class="font-medium">
+								Rekordbox Status
+							</div>
 							<div class="text-sm text-muted">
 								{{ rekordbox.status.value?.rekordbox_running ? 'Currently running' : 'Not running' }}
 							</div>
@@ -239,7 +237,9 @@
 
 					<div class="flex items-center justify-between">
 						<div>
-							<div class="font-medium">Database Access</div>
+							<div class="font-medium">
+								Database Access
+							</div>
 							<div class="text-sm text-muted">
 								{{ rekordbox.status.value?.database_accessible
 									? `${rekordbox.status.value?.track_count || 0} tracks in Rekordbox`
@@ -284,20 +284,28 @@
 			<template #content>
 				<UCard>
 					<template #header>
-						<h3 class="font-semibold">Install {{ installGuideFor }}</h3>
+						<h3 class="font-semibold">
+							Install {{ installGuideFor }}
+						</h3>
 					</template>
 					<div class="space-y-4">
 						<div v-if="installGuideFor === 'ytdlp'">
-							<p class="mb-4">Install yt-dlp using Homebrew:</p>
+							<p class="mb-4">
+								Install yt-dlp using Homebrew:
+							</p>
 							<pre class="bg-muted p-4 rounded text-sm overflow-x-auto">brew install yt-dlp</pre>
 						</div>
 						<div v-else-if="installGuideFor === 'ffmpeg'">
-							<p class="mb-4">Install ffmpeg using Homebrew:</p>
+							<p class="mb-4">
+								Install ffmpeg using Homebrew:
+							</p>
 							<pre class="bg-muted p-4 rounded text-sm overflow-x-auto">brew install ffmpeg</pre>
 						</div>
 					</div>
 					<template #footer>
-						<UButton @click="showInstallModal = false">Close</UButton>
+						<UButton @click="showInstallModal = false">
+							Close
+						</UButton>
 					</template>
 				</UCard>
 			</template>
@@ -309,13 +317,15 @@
 				<UCard class="w-full max-w-lg">
 					<template #header>
 						<div class="flex items-center justify-between">
-							<h3 class="font-semibold">Select Default Playlist</h3>
+							<h3 class="font-semibold">
+								Select Default Playlist
+							</h3>
 							<UButton
 								variant="ghost"
 								size="sm"
 								icon="lucide:refresh-cw"
-								@click="loadPlaylists"
 								:loading="loadingPlaylists"
+								@click="loadPlaylists"
 							/>
 						</div>
 					</template>
@@ -338,13 +348,17 @@
 									v-if="playlist.imageUrl"
 									:src="playlist.imageUrl"
 									class="size-12 rounded object-cover"
-								/>
+								>
 								<div v-else class="size-12 rounded bg-muted flex items-center justify-center">
 									<UIcon name="lucide:music" class="size-6 text-muted" />
 								</div>
 								<div class="flex-1 min-w-0">
-									<div class="font-medium truncate">{{ playlist.name }}</div>
-									<div class="text-sm text-muted">{{ playlist.trackCount }} tracks</div>
+									<div class="font-medium truncate">
+										{{ playlist.name }}
+									</div>
+									<div class="text-sm text-muted">
+										{{ playlist.trackCount }} tracks
+									</div>
 								</div>
 								<UIcon
 									v-if="defaultPlaylist?.id === playlist.id"
@@ -355,7 +369,9 @@
 						</div>
 					</div>
 					<template #footer>
-						<UButton variant="outline" @click="showPlaylistModal = false">Cancel</UButton>
+						<UButton variant="outline" @click="showPlaylistModal = false">
+							Cancel
+						</UButton>
 					</template>
 				</UCard>
 			</template>
@@ -364,178 +380,171 @@
 </template>
 
 <script lang="ts" setup>
-import { open as shellOpen } from '@tauri-apps/plugin-shell'
-import { open as dialogOpen } from '@tauri-apps/plugin-dialog'
-import type { SpotifyPlaylist } from '~/types/track'
-import { SETTINGS_KEYS } from '~/types/track'
+	import type { SpotifyPlaylist } from "~/types/track";
+	import { open as dialogOpen } from "@tauri-apps/plugin-dialog";
+	import { SETTINGS_KEYS } from "~/types/track";
 
-const tracksStore = useTracksStore()
-const downloader = useDownloader()
-const rekordbox = useRekordbox()
-const spotify = useSpotify()
-const notify = useNotifications()
+	const tracksStore = useTracksStore();
+	const downloader = useDownloader();
+	const rekordbox = useRekordbox();
+	const spotify = useSpotify();
+	const notify = useNotifications();
 
-const showOpenaiKey = ref(false)
-const saving = ref(false)
+	const showOpenaiKey = ref(false);
+	const saving = ref(false);
 
-const showInstallModal = ref(false)
-const installGuideFor = ref('')
+	const showInstallModal = ref(false);
+	const installGuideFor = ref("");
 
-// Playlist selection state
-const showPlaylistModal = ref(false)
-const loadingPlaylists = ref(false)
-const playlists = ref<SpotifyPlaylist[]>([])
-const defaultPlaylist = ref<{ id: string; name: string; imageUrl: string | null } | null>(null)
+	// Playlist selection state
+	const showPlaylistModal = ref(false);
+	const loadingPlaylists = ref(false);
+	const playlists = ref<SpotifyPlaylist[]>([]);
+	const defaultPlaylist = ref<{ id: string, name: string, imageUrl: string | null } | null>(null);
 
-const settings = reactive({
-	openaiApiKey: '',
-	downloadPath: '',
-	audioFormat: 'mp3',
-	audioBitrate: '320',
-	autoMatch: false,
-	autoDownload: false,
-	qualityCheckEnabled: true
-})
+	const settings = reactive({
+		openaiApiKey: "",
+		downloadPath: "",
+		audioFormat: "mp3",
+		audioBitrate: "320",
+		qualityCheckEnabled: true
+	});
 
-const systemStatus = reactive({
-	ytdlp: false,
-	ffmpeg: false
-})
+	const systemStatus = reactive({
+		ytdlp: false,
+		ffmpeg: false
+	});
 
-const audioFormatOptions = [
-	{ label: 'MP3', value: 'mp3' },
-	{ label: 'FLAC', value: 'flac' },
-	{ label: 'WAV', value: 'wav' },
-	{ label: 'AAC', value: 'aac' }
-]
+	const audioFormatOptions = [
+		{ label: "MP3", value: "mp3" },
+		{ label: "FLAC", value: "flac" },
+		{ label: "WAV", value: "wav" },
+		{ label: "AAC", value: "aac" }
+	];
 
-const bitrateOptions = [
-	{ label: '128 kbps', value: '128' },
-	{ label: '192 kbps', value: '192' },
-	{ label: '256 kbps', value: '256' },
-	{ label: '320 kbps (Best)', value: '320' }
-]
+	const bitrateOptions = [
+		{ label: "128 kbps", value: "128" },
+		{ label: "192 kbps", value: "192" },
+		{ label: "256 kbps", value: "256" },
+		{ label: "320 kbps (Best)", value: "320" }
+	];
 
-const hasMissingDeps = computed(() =>
-	!systemStatus.ytdlp || !systemStatus.ffmpeg
-)
+	const hasMissingDeps = computed(() =>
+		!systemStatus.ytdlp || !systemStatus.ffmpeg
+	);
 
-onMounted(async () => {
-	await loadSettings()
-	await checkDependencies()
-	await checkRekordboxStatus()
+	onMounted(async () => {
+		await loadSettings();
+		await checkDependencies();
+		await checkRekordboxStatus();
 
-	// Check Spotify auth and load playlists
-	const isAuth = await spotify.checkAuth()
-	if (isAuth) {
-		await loadPlaylists()
+		// Check Spotify auth and load playlists
+		const isAuth = await spotify.checkAuth();
+		if (isAuth) {
+			await loadPlaylists();
+		}
+
+		// Load default playlist from settings
+		const savedPlaylistId = await tracksStore.getSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_ID);
+		const savedPlaylistName = await tracksStore.getSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_NAME);
+		const savedPlaylistImage = await tracksStore.getSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_IMAGE);
+
+		if (savedPlaylistId && savedPlaylistName) {
+			defaultPlaylist.value = {
+				id: savedPlaylistId,
+				name: savedPlaylistName,
+				imageUrl: savedPlaylistImage || null
+			};
+		}
+	});
+
+	async function loadSettings() {
+		await tracksStore.loadTracks();
+
+		settings.openaiApiKey = await tracksStore.getSetting("openai_api_key") || "";
+		settings.downloadPath = await tracksStore.getSetting("download_path") || await downloader.getDownloadPath();
+		settings.audioFormat = await tracksStore.getSetting("audio_format") || "mp3";
+		settings.audioBitrate = await tracksStore.getSetting("audio_bitrate") || "320";
+		const qualityCheck = await tracksStore.getSetting("quality_check_enabled");
+		// Default to true (enabled) if not set
+		settings.qualityCheckEnabled = qualityCheck === null || qualityCheck === "" ? true : qualityCheck === "true";
 	}
 
-	// Load default playlist from settings
-	const savedPlaylistId = await tracksStore.getSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_ID)
-	const savedPlaylistName = await tracksStore.getSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_NAME)
-	const savedPlaylistImage = await tracksStore.getSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_IMAGE)
-
-	if (savedPlaylistId && savedPlaylistName) {
-		defaultPlaylist.value = {
-			id: savedPlaylistId,
-			name: savedPlaylistName,
-			imageUrl: savedPlaylistImage || null
+	async function saveSettings() {
+		saving.value = true;
+		try {
+			await tracksStore.setSetting("openai_api_key", settings.openaiApiKey);
+			await tracksStore.setSetting("download_path", settings.downloadPath);
+			await tracksStore.setSetting("audio_format", settings.audioFormat);
+			await tracksStore.setSetting("audio_bitrate", settings.audioBitrate);
+			await tracksStore.setSetting("quality_check_enabled", settings.qualityCheckEnabled.toString());
+			notify.success("Settings saved successfully");
+		} catch (e) {
+			notify.error("Failed to save settings");
+		} finally {
+			saving.value = false;
 		}
 	}
-})
 
-async function loadSettings() {
-	await tracksStore.loadTracks()
-
-	settings.openaiApiKey = await tracksStore.getSetting('openai_api_key') || ''
-	settings.downloadPath = await tracksStore.getSetting('download_path') || await downloader.getDownloadPath()
-	settings.audioFormat = await tracksStore.getSetting('audio_format') || 'mp3'
-	settings.audioBitrate = await tracksStore.getSetting('audio_bitrate') || '320'
-	settings.autoMatch = (await tracksStore.getSetting('auto_match')) === 'true'
-	settings.autoDownload = (await tracksStore.getSetting('auto_download')) === 'true'
-	const qualityCheck = await tracksStore.getSetting('quality_check_enabled')
-	// Default to true (enabled) if not set
-	settings.qualityCheckEnabled = qualityCheck === null || qualityCheck === '' ? true : qualityCheck === 'true'
-}
-
-async function saveSettings() {
-	saving.value = true
-	try {
-		await tracksStore.setSetting('openai_api_key', settings.openaiApiKey)
-		await tracksStore.setSetting('download_path', settings.downloadPath)
-		await tracksStore.setSetting('audio_format', settings.audioFormat)
-		await tracksStore.setSetting('audio_bitrate', settings.audioBitrate)
-		await tracksStore.setSetting('auto_match', settings.autoMatch.toString())
-		await tracksStore.setSetting('auto_download', settings.autoDownload.toString())
-		await tracksStore.setSetting('quality_check_enabled', settings.qualityCheckEnabled.toString())
-		notify.success('Settings saved successfully')
-	} catch (e) {
-		notify.error('Failed to save settings')
-	} finally {
-		saving.value = false
-	}
-}
-
-async function checkDependencies() {
-	systemStatus.ytdlp = await downloader.checkYtDlpInstalled()
-	systemStatus.ffmpeg = await downloader.checkFfmpegInstalled()
-}
-
-async function checkRekordboxStatus() {
-	try {
-		await rekordbox.checkStatus()
-	} catch (e) {
-		console.error('Failed to check Rekordbox status:', e)
-	}
-}
-
-async function browseDownloadPath() {
-	const selected = await dialogOpen({
-		directory: true,
-		multiple: false,
-		title: 'Select Download Location'
-	})
-	if (selected) {
-		settings.downloadPath = selected as string
-	}
-}
-
-function openInstallGuide(tool: string) {
-	installGuideFor.value = tool
-	showInstallModal.value = true
-}
-
-async function loadPlaylists() {
-	loadingPlaylists.value = true
-	try {
-		playlists.value = await spotify.getPlaylists()
-	} finally {
-		loadingPlaylists.value = false
-	}
-}
-
-async function selectDefaultPlaylist(playlist: SpotifyPlaylist) {
-	defaultPlaylist.value = {
-		id: playlist.id,
-		name: playlist.name,
-		imageUrl: playlist.imageUrl
+	async function checkDependencies() {
+		systemStatus.ytdlp = await downloader.checkYtDlpInstalled();
+		systemStatus.ffmpeg = await downloader.checkFfmpegInstalled();
 	}
 
-	// Save to settings
-	await tracksStore.setSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_ID, playlist.id)
-	await tracksStore.setSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_NAME, playlist.name)
-	await tracksStore.setSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_IMAGE, playlist.imageUrl || '')
+	async function checkRekordboxStatus() {
+		try {
+			await rekordbox.checkStatus();
+		} catch (e) {
+			console.error("Failed to check Rekordbox status:", e);
+		}
+	}
 
-	showPlaylistModal.value = false
-}
+	async function browseDownloadPath() {
+		const selected = await dialogOpen({
+			directory: true,
+			multiple: false,
+			title: "Select Download Location"
+		});
+		if (selected) {
+			settings.downloadPath = selected as string;
+		}
+	}
 
-async function clearDefaultPlaylist() {
-	defaultPlaylist.value = null
+	function openInstallGuide(tool: string) {
+		installGuideFor.value = tool;
+		showInstallModal.value = true;
+	}
 
-	// Clear from settings
-	await tracksStore.setSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_ID, '')
-	await tracksStore.setSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_NAME, '')
-	await tracksStore.setSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_IMAGE, '')
-}
+	async function loadPlaylists() {
+		loadingPlaylists.value = true;
+		try {
+			playlists.value = await spotify.getPlaylists();
+		} finally {
+			loadingPlaylists.value = false;
+		}
+	}
+
+	async function selectDefaultPlaylist(playlist: SpotifyPlaylist) {
+		defaultPlaylist.value = {
+			id: playlist.id,
+			name: playlist.name,
+			imageUrl: playlist.imageUrl
+		};
+
+		// Save to settings
+		await tracksStore.setSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_ID, playlist.id);
+		await tracksStore.setSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_NAME, playlist.name);
+		await tracksStore.setSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_IMAGE, playlist.imageUrl || "");
+
+		showPlaylistModal.value = false;
+	}
+
+	async function clearDefaultPlaylist() {
+		defaultPlaylist.value = null;
+
+		// Clear from settings
+		await tracksStore.setSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_ID, "");
+		await tracksStore.setSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_NAME, "");
+		await tracksStore.setSetting(SETTINGS_KEYS.DEFAULT_PLAYLIST_IMAGE, "");
+	}
 </script>

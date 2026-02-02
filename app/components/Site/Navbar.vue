@@ -38,29 +38,32 @@
 </template>
 
 <script lang="ts" setup>
-const tracksStore = useTracksStore()
-const stats = computed(() => tracksStore.stats)
+	const tracksStore = useTracksStore();
+	const pipelineStore = usePipelineStore();
+	const stats = computed(() => tracksStore.stats);
+	const activeBatchCount = computed(() => pipelineStore.activeBatchCount);
 
-const navItems = [
-	{
-		label: 'Dashboard',
-		icon: 'lucide:home',
-		to: '/'
-	},
-	{
-		label: 'Import',
-		icon: 'lucide:download',
-		to: '/import'
-	},
-	{
-		label: 'Library',
-		icon: 'lucide:library',
-		to: '/library'
-	},
-	{
-		label: 'Cuepoints',
-		icon: 'lucide:map-pin',
-		to: '/cuepoints'
-	}
-]
+	const navItems = computed(() => [
+		{
+			label: "Dashboard",
+			icon: "lucide:home",
+			to: "/"
+		},
+		{
+			label: "Import",
+			icon: "lucide:download",
+			to: "/import"
+		},
+		{
+			label: "Tasks",
+			icon: "lucide:list-todo",
+			to: "/tasks",
+			badge: activeBatchCount.value > 0 ? String(activeBatchCount.value) : undefined
+		},
+		{
+			label: "Library",
+			icon: "lucide:library",
+			to: "/library"
+		}
+	]);
 </script>
