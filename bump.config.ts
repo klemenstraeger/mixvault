@@ -2,9 +2,10 @@ import { defineConfig } from "bumpp";
 
 export default defineConfig({
 	release: "prompt",
-	commit: false,
-	tag: false,
-	push: false,
+	commit: "release: v%s",
+	tag: true,
+	push: true,
+	all: true,
 	files: [
 		"package.json",
 		"src-tauri/tauri.conf.json",
