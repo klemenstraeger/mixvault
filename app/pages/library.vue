@@ -142,6 +142,13 @@
 								v-if="row.original.localPath"
 								variant="ghost"
 								size="xs"
+								icon="lucide:audio-waveform"
+								@click="spectrogramTrack = row.original"
+							/>
+							<UButton
+								v-if="row.original.localPath"
+								variant="ghost"
+								size="xs"
 								icon="lucide:folder-open"
 								@click="openInFinder(row.original.localPath)"
 							/>
@@ -239,6 +246,16 @@
 				</UCard>
 			</template>
 		</UModal>
+
+		<!-- Spectrogram Viewer Modal -->
+		<QualityReviewModal
+			:show="showSpectrogram"
+			:track-title="spectrogramTrack?.title ?? ''"
+			:track-artist="spectrogramTrack?.artist ?? ''"
+			:file-path="spectrogramTrack?.localPath ?? ''"
+			:view-only="true"
+			@close="spectrogramTrack = null"
+		/>
 	</div>
 </template>
 
@@ -260,6 +277,9 @@
 
 	const showDeleteModal = ref(false);
 	const trackToDelete = ref<Track | null>(null);
+
+	const spectrogramTrack = ref<Track | null>(null);
+	const showSpectrogram = computed(() => spectrogramTrack.value !== null);
 
 	const showExportModal = ref(false);
 	const tracksToExport = ref<Track[]>([]);

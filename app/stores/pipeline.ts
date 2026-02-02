@@ -215,8 +215,56 @@ export const usePipelineStore = defineStore("pipeline", () => {
 		}
 	}
 
+	async function removeBatchJob(batchId: string): Promise<void> {
+		const batch = batchJobs.value.find((b) => b.id === batchId);
+		if (!batch) return;
+
+		const itemIds = batch.itemIds;
+
+		// Remove from reactive state
+		batchJobs.value = batchJobs.value.filter((b) => b.id !== batchId);
+		taskItems.value = taskItems.value.filter((i) => i.batchId !== batchId);
+
+		// Remove from persistence
+		await deleteBatchJob(batchId);
+		await deleteTaskItems(itemIds);
+	}
+
+	async function removeTaskItem(itemId: string): Promise<void> {
+		const item = taskItems.value.find((i) => i.id === itemId);
+		if (!item) return;
+
+		const batchId = item.batchId;
+
+		// Remove item from reactive state
+		taskItems.value = taskItems.value.filter((i) => i.id !== itemId);
+
+		// Update parent batch's itemIds
+		const batch = batchJobs.value.find((b) => b.id === batchId);
+		if (batch) {
+			batch.itemIds = batch.itemIds.filter((id) => id !== itemId);
+
+			if (batch.itemIds.length === 0) {
+				// Auto-remove empty batch
+				batchJobs.value = batchJobs.value.filter((b) => b.id !== batchId);
+				await deleteBatchJob(batchId);
+			} else {
+				// Recompute progress
+				batch.progress = computeBatchProgress(batchId);
+				await persistBatchJobUpdate(batchId, {
+					itemIds: batch.itemIds,
+					progress: batch.progress
+				});
+			}
+		}
+
+		// Remove item from persistence
+		await deleteTaskItems([itemId]);
+	}
+
 	function computeBatchProgress(batchId: string): BatchProgress {
 		const items = getItemsForBatch(batchId);
+		const stageOrder: PipelineStage[] = ["matching", "downloading", "importing"];
 		const progress: BatchProgress = {
 			total: items.length,
 			matching: emptyStageProgress(),
@@ -225,6 +273,14 @@ export const usePipelineStore = defineStore("pipeline", () => {
 		};
 
 		for (const item of items) {
+			const currentStageIndex = stageOrder.indexOf(item.stage);
+
+			// Items that advanced past earlier stages count as completed there
+			for (let i = 0; i < currentStageIndex; i++) {
+				progress[stageOrder[i]].completed++;
+			}
+
+			// Count current stage status
 			const stageProgress = progress[item.stage];
 			switch (item.status) {
 				case "pending":
@@ -273,6 +329,8 @@ export const usePipelineStore = defineStore("pipeline", () => {
 		resumeBatch,
 		retryTaskItem,
 		retryAllFailed,
+		removeBatchJob,
+		removeTaskItem,
 		computeBatchProgress
 	};
 });

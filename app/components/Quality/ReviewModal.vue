@@ -128,7 +128,12 @@
 						<div class="text-xs text-muted">
 							<span v-if="state.result">{{ (state.result.duration_secs / 60).toFixed(1) }} min</span>
 						</div>
-						<div class="flex gap-2">
+						<div v-if="viewOnly" class="flex gap-2">
+							<UButton @click="handleClose">
+								Close
+							</UButton>
+						</div>
+						<div v-else class="flex gap-2">
 							<UButton
 								variant="outline"
 								@click="handleClose"
@@ -167,6 +172,7 @@
 		trackTitle: string
 		trackArtist: string
 		filePath: string
+		viewOnly?: boolean
 	}
 
 	const props = defineProps<Props>();

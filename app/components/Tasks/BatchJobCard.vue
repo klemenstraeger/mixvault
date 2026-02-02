@@ -91,6 +91,16 @@
 				>
 					{{ expanded ? 'Hide' : 'Show' }} Tracks
 				</UButton>
+				<div class="flex-1" />
+				<UButton
+					variant="ghost"
+					size="sm"
+					color="error"
+					icon="lucide:trash-2"
+					@click="$emit('removeBatch', batch.id)"
+				>
+					Remove
+				</UButton>
 			</div>
 
 			<!-- Expanded track list -->
@@ -100,6 +110,7 @@
 					:key="item.id"
 					:item="item"
 					@retry="$emit('retryItem', $event)"
+					@remove="$emit('removeItem', $event)"
 				/>
 			</div>
 		</div>
@@ -119,6 +130,8 @@
 		resume: [batchId: string]
 		retryFailed: [batchId: string]
 		retryItem: [itemId: string]
+		removeBatch: [batchId: string]
+		removeItem: [itemId: string]
 	}>();
 
 	const expanded = ref(false);

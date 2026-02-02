@@ -84,6 +84,15 @@
 			icon="lucide:refresh-cw"
 			@click="$emit('retry', item.id)"
 		/>
+
+		<!-- Remove button -->
+		<UButton
+			variant="ghost"
+			size="xs"
+			color="error"
+			icon="lucide:trash-2"
+			@click="$emit('remove', item.id)"
+		/>
 	</div>
 </template>
 
@@ -96,6 +105,7 @@
 
 	defineEmits<{
 		retry: [itemId: string]
+		remove: [itemId: string]
 	}>();
 
 	const stageColor = computed(() => {

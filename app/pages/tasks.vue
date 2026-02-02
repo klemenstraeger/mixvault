@@ -24,6 +24,8 @@
 				@resume="handleResume"
 				@retry-failed="handleRetryFailed"
 				@retry-item="handleRetryItem"
+				@remove-batch="requestRemoveBatch"
+				@remove-item="requestRemoveItem"
 			/>
 		</div>
 
@@ -40,6 +42,8 @@
 				:items="getItems(batch.id)"
 				@retry-failed="handleRetryFailed"
 				@retry-item="handleRetryItem"
+				@remove-batch="requestRemoveBatch"
+				@remove-item="requestRemoveItem"
 			/>
 		</div>
 
@@ -56,6 +60,17 @@
 				</UButton>
 			</template>
 		</EmptyState>
+
+		<!-- Confirm removal modal -->
+		<ModalConfirm
+			v-model="confirmOpen"
+			:title="confirmTitle"
+			:message="confirmMessage"
+			:description="confirmDescription"
+			confirm-label="Remove"
+			confirm-color="error"
+			@confirm="handleConfirmRemove"
+		/>
 	</div>
 </template>
 
@@ -66,6 +81,13 @@
 	const activeBatches = computed(() => pipelineStore.activeBatches);
 	const completedBatches = computed(() => pipelineStore.completedBatches);
 	const allBatches = computed(() => pipelineStore.batchJobs);
+
+	// Confirmation modal state
+	const confirmOpen = ref(false);
+	const confirmTitle = ref("");
+	const confirmMessage = ref("");
+	const confirmDescription = ref("");
+	const pendingAction = ref<(() => Promise<void>) | null>(null);
 
 	function getItems(batchId: string) {
 		return pipelineStore.getItemsForBatch(batchId);
@@ -119,5 +141,49 @@
 			await pipelineStore.updateBatchJob(item.batchId, { status: "running", completedAt: null });
 			executor.startBatch(item.batchId);
 		}
+	}
+
+	function requestRemoveBatch(batchId: string) {
+		const batch = pipelineStore.getBatchById(batchId);
+		if (!batch) return;
+
+		confirmTitle.value = "Remove Batch";
+		confirmMessage.value = `Remove "${batch.playlistName}" and all its tasks?`;
+		confirmDescription.value = batch.status === "running"
+			? "This batch is currently running and will be stopped."
+			: "";
+		pendingAction.value = async () => {
+			if (executor.isRunning(batchId)) {
+				executor.stopBatch(batchId);
+			}
+			await pipelineStore.removeBatchJob(batchId);
+		};
+		confirmOpen.value = true;
+	}
+
+	function requestRemoveItem(itemId: string) {
+		const item = pipelineStore.getTaskItemById(itemId);
+		if (!item) return;
+
+		confirmTitle.value = "Remove Task";
+		confirmMessage.value = `Remove "${item.title}" by ${item.artist}?`;
+		confirmDescription.value = item.status === "in_progress"
+			? "This task is currently running. The batch will be stopped."
+			: "";
+		pendingAction.value = async () => {
+			if (item.status === "in_progress") {
+				executor.stopBatch(item.batchId);
+			}
+			await pipelineStore.removeTaskItem(itemId);
+		};
+		confirmOpen.value = true;
+	}
+
+	async function handleConfirmRemove() {
+		if (pendingAction.value) {
+			await pendingAction.value();
+			pendingAction.value = null;
+		}
+		confirmOpen.value = false;
 	}
 </script>
