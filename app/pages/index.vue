@@ -136,8 +136,8 @@
 						size="lg"
 						color="success"
 						:loading="spotify.isLoading.value"
-						@click="spotify.openLoginWindow()"
 						class="w-full"
+						@click="spotify.openLoginWindow()"
 					>
 						Connect Spotify
 					</UButton>
@@ -213,7 +213,9 @@
 						</div>
 						<div>
 							<span class="font-semibold text-lg">Active Pipeline</span>
-							<p class="text-xs text-muted mt-0.5">Processing your tracks</p>
+							<p class="text-xs text-muted mt-0.5">
+								Processing your tracks
+							</p>
 						</div>
 					</div>
 					<UButton to="/tasks" variant="link" size="sm" trailing-icon="lucide:arrow-right">
@@ -259,7 +261,9 @@
 						</div>
 						<div>
 							<span class="font-semibold text-lg">Recent Tracks</span>
-							<p class="text-xs text-muted mt-0.5">Your latest imports</p>
+							<p class="text-xs text-muted mt-0.5">
+								Your latest imports
+							</p>
 						</div>
 					</div>
 					<UButton v-if="recentTracks.length > 0" to="/library" variant="link" size="sm" trailing-icon="lucide:arrow-right">
