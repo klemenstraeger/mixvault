@@ -61,7 +61,7 @@ Generates static output in `dist/` directory. This is automatically run before T
 ```bash
 bun run tauri:build
 ```
-Creates production-ready binaries in `src-tauri/target/release/bundle/` (`.dmg`/`.app` for macOS, `.msi`/`.exe` for Windows, `.deb`/.AppImage`/`.rpm` for Linux).
+Creates production-ready binaries in `src-tauri/target/release/bundle/` (`.dmg`/`.app` for macOS, `.msi`/`.exe` for Windows, `.deb`/`.AppImage`/`.rpm` for Linux).
 
 **Build debug binary:**
 ```bash
