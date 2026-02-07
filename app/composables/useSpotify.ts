@@ -349,7 +349,8 @@ export function useSpotify() {
 					duration: item.track.duration_ms,
 					addedAt: item.added_at,
 					previewUrl: item.track.preview_url,
-					albumArt: item.track.album.images?.[0]?.url || null
+					albumArt: item.track.album.images?.[0]?.url || null,
+					artistId: item.track.artists[0]?.id || null
 				});
 			}
 			url = data.next ? data.next.replace(SPOTIFY.API_URL, "") : null;
@@ -382,7 +383,8 @@ export function useSpotify() {
 				duration: item.track.duration_ms,
 				addedAt: item.added_at,
 				previewUrl: item.track.preview_url,
-				albumArt: item.track.album.images?.[0]?.url || null
+				albumArt: item.track.album.images?.[0]?.url || null,
+				artistId: item.track.artists[0]?.id || null
 			});
 		}
 
@@ -394,6 +396,16 @@ export function useSpotify() {
 			hasMore: data.next !== null,
 			nextOffset
 		};
+	}
+
+	async function getArtistGenres(artistId: string): Promise<string[]> {
+		try {
+			const data = await spotifyFetch<any>(`/artists/${artistId}`);
+			return data.genres || [];
+		} catch (e) {
+			console.warn("Failed to fetch artist genres:", e);
+			return [];
+		}
 	}
 
 	return {
@@ -410,6 +422,7 @@ export function useSpotify() {
 		// API
 		getPlaylists,
 		getPlaylistTracks,
-		getPlaylistTracksPage
+		getPlaylistTracksPage,
+		getArtistGenres
 	};
 }

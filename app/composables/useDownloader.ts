@@ -9,6 +9,7 @@ interface DownloadRequest {
 	title: string
 	artist: string
 	track_id: string
+	source_url: string | null
 }
 
 interface DownloadResult {
@@ -92,8 +93,8 @@ export function useDownloader() {
 		track: Track,
 		onProgress?: (progress: number) => void
 	): Promise<string> {
-		if (!track.youtubeId) {
-			throw new Error("No YouTube ID for this track");
+		if (!track.youtubeId && !track.sourceUrl) {
+			throw new Error("No YouTube ID or source URL for this track");
 		}
 
 		await setupProgressListener();
@@ -114,10 +115,11 @@ export function useDownloader() {
 			const format = tracksStore.audioFormat || DEFAULTS.AUDIO_FORMAT;
 
 			const request: DownloadRequest = {
-				youtube_id: track.youtubeId,
+				youtube_id: track.youtubeId || "",
 				title: track.title,
 				artist: track.artist || "Unknown Artist",
-				track_id: track.id
+				track_id: track.id,
+				source_url: track.sourceUrl || null
 			};
 
 			// Quality is always best - audioQuality param is ignored by backend
@@ -125,7 +127,9 @@ export function useDownloader() {
 				request,
 				downloadPath: downloadPath || null,
 				audioFormat: format,
-				audioQuality: null
+				audioQuality: null,
+				normalize: tracksStore.normalizationEnabled || false,
+				normalizeTargetLufs: tracksStore.normalizationTargetLufs
 			});
 
 			if (!result.success || !result.local_path) {

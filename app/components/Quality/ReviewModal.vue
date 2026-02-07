@@ -41,8 +41,28 @@
 
 					<!-- Results -->
 					<div v-else-if="state.result" class="space-y-4 py-2">
+						<!-- View Mode Toggle -->
+						<div class="flex gap-1 p-0.5 bg-muted/30 rounded-lg w-fit">
+							<UButton
+								size="xs"
+								:variant="viewMode === 'spectrogram' ? 'solid' : 'ghost'"
+								@click="viewMode = 'spectrogram'"
+							>
+								<UIcon name="lucide:scan-eye" class="size-3.5 mr-1" />
+								Spectrogram
+							</UButton>
+							<UButton
+								size="xs"
+								:variant="viewMode === 'waveform' ? 'solid' : 'ghost'"
+								@click="viewMode = 'waveform'"
+							>
+								<UIcon name="lucide:audio-waveform" class="size-3.5 mr-1" />
+								Waveform
+							</UButton>
+						</div>
+
 						<!-- Spectrogram Image -->
-						<div class="rounded-lg overflow-hidden bg-black aspect-[2.5/1]">
+						<div v-if="viewMode === 'spectrogram'" class="rounded-lg overflow-hidden bg-black aspect-[2.5/1]">
 							<img
 								v-if="imageUrl"
 								:src="imageUrl"
@@ -59,6 +79,13 @@
 								</div>
 							</div>
 						</div>
+
+						<!-- Waveform View -->
+						<QualityWaveformView
+							v-if="viewMode === 'waveform' && filePath"
+							:file-path="filePath"
+							:track-id="filePath"
+						/>
 
 						<!-- Quality Meter -->
 						<div class="space-y-2">
@@ -193,6 +220,7 @@
 	} = useSpectrogram();
 
 	const imageUrl = ref<string | null>(null);
+	const viewMode = ref<"spectrogram" | "waveform">("spectrogram");
 
 	// Auto-analyze when modal opens
 	watch(() => props.show, async (show) => {
@@ -211,6 +239,7 @@
 		} else if (!show) {
 			reset();
 			imageUrl.value = null;
+			viewMode.value = "spectrogram";
 		}
 	});
 
