@@ -1,4 +1,5 @@
 import type { DownloadProgress, DownloadStatus, SettingsKey, SpotifyPlaylist, SyncHistory, Track, TrackStatus } from "~/types/track";
+import type { PipelinePreset } from "~/types/pipeline";
 import { defineStore } from "pinia";
 import {
 	getSetting as getPersistedSetting,
@@ -31,10 +32,13 @@ export const useTracksStore = defineStore("tracks", () => {
 			new: [],
 			matched: [],
 			downloaded: [],
-			imported: []
+			imported: [],
+			deleted_from_rekordbox: []
 		};
 		for (const track of tracks.value) {
-			grouped[track.status].push(track);
+			if (grouped[track.status]) {
+				grouped[track.status].push(track);
+			}
 		}
 		return grouped;
 	});
@@ -49,13 +53,28 @@ export const useTracksStore = defineStore("tracks", () => {
 		downloadQueue.value.filter((d) => d.status === "pending" || d.status === "downloading")
 	);
 
+	const allTags = computed(() => {
+		const tagSet = new Set<string>();
+		for (const track of tracks.value) {
+			if (track.tags) {
+				for (const tag of track.tags) {
+					tagSet.add(tag);
+				}
+			}
+		}
+		return [...tagSet].sort();
+	});
+
+	const deletedFromRekordboxTracks = computed(() => tracksByStatus.value.deleted_from_rekordbox);
+
 	const stats = computed(() => ({
 		total: tracks.value.length,
 		new: newTracks.value.length,
 		matched: matchedTracks.value.length,
 		downloaded: downloadedTracks.value.length,
 		existing: existingTracks.value.length,
-		imported: importedTracks.value.length
+		imported: importedTracks.value.length,
+		deletedFromRekordbox: deletedFromRekordboxTracks.value.length
 	}));
 
 	// Settings computed getters for type-safe access
@@ -68,6 +87,9 @@ export const useTracksStore = defineStore("tracks", () => {
 		// Default to true if not set
 		return val === undefined || val === null || val === "" ? true : val === "true";
 	});
+	const keyNotation = computed(() => (settings.value[SETTINGS_KEYS.KEY_NOTATION] as "standard" | "numerical") || "standard");
+	const normalizationEnabled = computed(() => settings.value[SETTINGS_KEYS.NORMALIZATION_ENABLED] === "true");
+	const normalizationTargetLufs = computed(() => parseFloat(settings.value[SETTINGS_KEYS.NORMALIZATION_TARGET_LUFS] || "-14"));
 
 	// Actions
 	async function loadTracks(): Promise<void> {
@@ -239,6 +261,38 @@ export const useTracksStore = defineStore("tracks", () => {
 		return await getPersistedSetting(key);
 	}
 
+	// Pipeline presets
+	function getPresets(): PipelinePreset[] {
+		const raw = settings.value[SETTINGS_KEYS.PIPELINE_PRESETS];
+		if (!raw) return [];
+		try {
+			return JSON.parse(raw) as PipelinePreset[];
+		} catch {
+			return [];
+		}
+	}
+
+	async function savePreset(preset: Omit<PipelinePreset, "id" | "createdAt">): Promise<PipelinePreset> {
+		const presets = getPresets();
+		const newPreset: PipelinePreset = {
+			...preset,
+			id: `preset_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+			createdAt: new Date().toISOString()
+		};
+		presets.push(newPreset);
+		await setSetting(SETTINGS_KEYS.PIPELINE_PRESETS, JSON.stringify(presets));
+		return newPreset;
+	}
+
+	async function deletePreset(id: string): Promise<void> {
+		const presets = getPresets().filter((p) => p.id !== id);
+		await setSetting(SETTINGS_KEYS.PIPELINE_PRESETS, JSON.stringify(presets));
+		// Clear default if it was the deleted one
+		if (settings.value[SETTINGS_KEYS.DEFAULT_PRESET_ID] === id) {
+			await setSetting(SETTINGS_KEYS.DEFAULT_PRESET_ID, "");
+		}
+	}
+
 	// Sync history
 	async function addSyncHistory(
 		playlistId: string,
@@ -274,14 +328,19 @@ export const useTracksStore = defineStore("tracks", () => {
 		downloadedTracks,
 		existingTracks,
 		importedTracks,
+		deletedFromRekordboxTracks,
 		pendingDownloads,
 		stats,
+		allTags,
 		// Computed - settings
 		openaiApiKey,
 		downloadPath,
 		audioFormat,
 		audioQuality,
 		qualityCheckEnabled,
+		keyNotation,
+		normalizationEnabled,
+		normalizationTargetLufs,
 		// Actions - tracks
 		loadTracks,
 		addTrack,
@@ -298,6 +357,10 @@ export const useTracksStore = defineStore("tracks", () => {
 		// Actions - settings
 		setSetting,
 		getSetting,
+		// Actions - presets
+		getPresets,
+		savePreset,
+		deletePreset,
 		// Actions - sync history
 		addSyncHistory,
 		getLastSyncForPlaylist

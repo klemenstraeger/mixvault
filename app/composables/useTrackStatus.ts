@@ -37,6 +37,12 @@ const statusConfigs: Record<TrackStatus, StatusConfig> = {
 		color: "text-primary-500",
 		badgeColor: "primary",
 		label: "Imported"
+	},
+	deleted_from_rekordbox: {
+		icon: "lucide:trash-2",
+		color: "text-error-500",
+		badgeColor: "warning",
+		label: "Removed from RB"
 	}
 };
 
