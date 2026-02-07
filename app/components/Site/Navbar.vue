@@ -27,6 +27,12 @@
 					{{ stats.total }} tracks
 				</UBadge>
 				<UButton
+					variant="ghost"
+					size="sm"
+					:icon="colorModeIcon"
+					@click="cycleColorMode"
+				/>
+				<UButton
 					to="/settings"
 					variant="ghost"
 					size="sm"
@@ -40,8 +46,21 @@
 <script lang="ts" setup>
 	const tracksStore = useTracksStore();
 	const pipelineStore = usePipelineStore();
+	const colorMode = useColorMode();
 	const stats = computed(() => tracksStore.stats);
 	const activeBatchCount = computed(() => pipelineStore.activeBatchCount);
+
+	const colorModeIcon = computed(() => {
+		if (colorMode.preference === "system") return "lucide:monitor";
+		if (colorMode.preference === "dark") return "lucide:moon";
+		return "lucide:sun";
+	});
+
+	function cycleColorMode() {
+		const modes = ["system", "light", "dark"] as const;
+		const current = modes.indexOf(colorMode.preference as typeof modes[number]);
+		colorMode.preference = modes[(current + 1) % modes.length] ?? "system";
+	}
 
 	const navItems = computed(() => [
 		{
@@ -59,6 +78,11 @@
 			icon: "lucide:list-todo",
 			to: "/tasks",
 			badge: activeBatchCount.value > 0 ? String(activeBatchCount.value) : undefined
+		},
+		{
+			label: "Activity",
+			icon: "lucide:scroll-text",
+			to: "/activity"
 		},
 		{
 			label: "Library",
