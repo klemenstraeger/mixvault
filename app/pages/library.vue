@@ -1,5 +1,6 @@
 <template>
 	<div class="py-6">
+		<!-- Header -->
 		<div class="flex items-center justify-between mb-6">
 			<div>
 				<h1 class="text-2xl font-bold mb-2">
@@ -28,22 +29,9 @@
 			</div>
 		</div>
 
-		<!-- Filters -->
-		<div class="flex gap-4 mb-6">
-			<UFormField label="Status">
-				<USelect
-					v-model="filterStatus"
-					:items="statusOptions"
-					class="w-40"
-				/>
-			</UFormField>
-			<UFormField label="Search" class="flex-1">
-				<UInput
-					v-model="searchQuery"
-					placeholder="Search tracks..."
-					icon="lucide:search"
-				/>
-			</UFormField>
+		<!-- Filter Bar -->
+		<div class="mb-6">
+			<LibraryFilterBar :filters="filters" />
 		</div>
 
 		<!-- Tracks Table -->
@@ -51,23 +39,26 @@
 			<LoadingState v-if="tracksStore.isLoading" message="Loading tracks..." />
 
 			<EmptyState
-				v-else-if="filteredTracks.length === 0"
+				v-else-if="filters.filteredTracks.value.length === 0"
 				icon="lucide:music"
 				:title="tracksStore.tracks.length === 0 ? 'Your library is empty' : 'No matches'"
 				:description="tracksStore.tracks.length === 0 ? 'Import some tracks to get started!' : 'No tracks match your filters.'"
 			/>
 
 			<template v-else>
-				<!-- Showing count indicator -->
-				<div class="text-sm text-muted py-3 px-4 border-b border-muted">
-					Showing {{ paginatedTracks.length }} of {{ filteredTracks.length }} tracks
+				<!-- Table toolbar -->
+				<div class="flex items-center justify-between text-sm text-muted py-3 px-4 border-b border-muted">
+					<span>Showing {{ filters.paginatedTracks.value.length }} of {{ filters.filteredTracks.value.length }} tracks</span>
+					<LibraryColumnToggle v-model="filters.columnVisibility.value" />
 				</div>
 
 				<UTable
-					:data="paginatedTracks"
-					:columns="columns"
-					:sort="sort"
-					@update:sort="handleSort"
+					:data="filters.paginatedTracks.value"
+					:columns="visibleColumns"
+					v-model:sorting="filters.sorting.value"
+					:sorting-options="{ manualSorting: true }"
+					sticky="header"
+					@select="onRowSelect"
 				>
 					<template #checkbox-header>
 						<UCheckbox
@@ -80,23 +71,33 @@
 					<template #checkbox-cell="{ row }">
 						<UCheckbox
 							:model-value="selectedTracks.includes(row.original.id)"
+							@click.stop
 							@update:model-value="toggleTrack(row.original.id)"
 						/>
 					</template>
 
 					<template #title-cell="{ row }">
-						<div class="min-w-0">
-							<div class="font-medium truncate">
-								{{ row.original.title }}
-							</div>
-							<div class="text-sm text-muted truncate">
-								{{ row.original.artist || '-' }}
+						<div class="min-w-0 py-1">
+							<div class="font-medium truncate" v-html="filters.highlightSearch(row.original.title)" />
+							<div class="text-sm text-muted truncate" v-html="filters.highlightSearch(row.original.artist)" />
+							<div v-if="row.original.tags?.length" class="flex gap-1 mt-0.5">
+								<UBadge
+									v-for="tag in row.original.tags.slice(0, 3)"
+									:key="tag"
+									variant="subtle"
+									size="xs"
+								>
+									{{ tag }}
+								</UBadge>
+								<span v-if="row.original.tags.length > 3" class="text-xs text-muted">
+									+{{ row.original.tags.length - 3 }}
+								</span>
 							</div>
 						</div>
 					</template>
 
 					<template #album-cell="{ row }">
-						<span class="text-sm text-muted truncate">{{ row.original.album || '-' }}</span>
+						<span class="text-sm text-muted truncate" v-html="filters.highlightSearch(row.original.album)" />
 					</template>
 
 					<template #duration-cell="{ row }">
@@ -114,6 +115,26 @@
 						<span v-else class="text-sm text-muted">-</span>
 					</template>
 
+					<template #energy-cell="{ row }">
+						<UBadge
+							v-if="row.original.energy"
+							:color="energyColorMap[row.original.energy] || 'neutral'"
+							variant="subtle"
+							size="xs"
+						>
+							{{ row.original.energy }}
+						</UBadge>
+						<span v-else class="text-sm text-muted">-</span>
+					</template>
+
+					<template #rating-cell="{ row }">
+						<StarRating
+							:model-value="row.original.rating"
+							size="xs"
+							@update:model-value="setRating(row.original.id, $event)"
+						/>
+					</template>
+
 					<template #status-cell="{ row }">
 						<UBadge
 							:color="trackStatus.getStatusBadgeColor(row.original.status)"
@@ -128,62 +149,46 @@
 						<span class="text-sm text-muted">{{ formatDate(row.original.createdAt) }}</span>
 					</template>
 
-					<template #actions-cell="{ row }">
-						<div class="flex gap-1 justify-end">
-							<UButton
-								v-if="row.original.status === 'matched' && !row.original.localPath"
-								variant="ghost"
-								size="xs"
-								icon="lucide:download"
-								:loading="downloadingTrack === row.original.id"
-								@click="downloadSingleTrack(row.original)"
-							/>
-							<UButton
-								v-if="row.original.localPath"
-								variant="ghost"
-								size="xs"
-								icon="lucide:audio-waveform"
-								@click="spectrogramTrack = row.original"
-							/>
-							<UButton
-								v-if="row.original.localPath"
-								variant="ghost"
-								size="xs"
-								icon="lucide:folder-open"
-								@click="openInFinder(row.original.localPath)"
-							/>
-							<UButton
-								variant="ghost"
-								size="xs"
-								icon="lucide:trash-2"
-								color="error"
-								@click="confirmDelete(row.original)"
-							/>
-						</div>
-					</template>
 				</UTable>
 
-				<!-- Load More Button -->
-				<div v-if="hasMoreTracks" class="flex justify-center py-4 border-t border-muted">
-					<UButton variant="outline" @click="loadMore">
+				<!-- Load More -->
+				<div v-if="filters.hasMoreTracks.value" class="flex justify-center py-4 border-t border-muted">
+					<UButton variant="outline" @click="filters.loadMore()">
 						<UIcon name="lucide:chevrons-down" class="size-4 mr-2" />
-						Load {{ Math.min(PAGE_SIZE, remainingCount) }} more ({{ remainingCount }} remaining)
+						Load {{ Math.min(filters.PAGE_SIZE, filters.remainingCount.value) }} more ({{ filters.remainingCount.value }} remaining)
 					</UButton>
 				</div>
 			</template>
 		</UCard>
 
 		<!-- Bulk Actions -->
-		<div v-if="selectedTracks.length > 0" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
-			<UCard class="flex items-center gap-4 px-6 py-3 shadow-lg">
-				<span class="text-sm">{{ selectedTracks.length }} selected</span>
-				<UButton size="sm" variant="outline" :disabled="!canDownloadSelected" @click="downloadSelected">
+		<div v-if="selectedTracks.length > 0" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)]">
+			<UCard class="flex items-center gap-3 px-6 py-3 shadow-lg">
+				<span class="text-sm font-medium whitespace-nowrap">{{ selectedTracks.length }} selected</span>
+				<UPopover v-model:open="showBulkTagPopover">
+					<UButton size="sm" variant="outline" icon="lucide:tag">
+						Tag
+					</UButton>
+					<template #content>
+						<div class="p-3 w-56">
+							<TagEditor
+								:model-value="[]"
+								:all-tags="tracksStore.allTags"
+								placeholder="Add tags to selected..."
+								@update:model-value="bulkAddTags($event)"
+							/>
+						</div>
+					</template>
+				</UPopover>
+				<UButton size="sm" variant="outline" icon="lucide:download" :disabled="!canDownloadSelected" @click="downloadSelected">
 					Download
 				</UButton>
-				<UButton size="sm" variant="outline" :disabled="!canExportSelected" @click="exportSelected">
-					Export
-				</UButton>
-				<UButton size="sm" variant="outline" color="error" @click="deleteSelected">
+				<UDropdownMenu :items="bulkMoreActions">
+					<UButton size="sm" variant="outline" icon="lucide:chevron-down" trailing>
+						More
+					</UButton>
+				</UDropdownMenu>
+				<UButton size="sm" variant="outline" color="error" icon="lucide:trash-2" @click="deleteSelected">
 					Delete
 				</UButton>
 				<UButton size="sm" variant="ghost" @click="clearSelection">
@@ -191,6 +196,18 @@
 				</UButton>
 			</UCard>
 		</div>
+
+		<!-- Track Detail Drawer -->
+		<LibraryTrackDrawer
+			:track="drawerTrack"
+			@close="drawerTrack = null"
+			@edit-metadata="(t) => { drawerTrack = null; editingTrack = t; }"
+			@change-match="(t) => { drawerTrack = null; openChangeMatch(t); }"
+			@delete="(t) => { drawerTrack = null; confirmDelete(t); }"
+			@cue-points="(t) => { drawerTrack = null; cuePointTrack = t; }"
+			@add-to-playlist="(t) => { drawerTrack = null; playlistTrack = t; showPlaylistModal = true; }"
+			@spectrogram="(t) => { drawerTrack = null; spectrogramTrack = t; }"
+		/>
 
 		<!-- Delete Confirmation Modal -->
 		<ModalConfirm
@@ -247,6 +264,71 @@
 			</template>
 		</UModal>
 
+		<!-- Cue Point Editor Modal -->
+		<UModal :open="!!cuePointTrack" @update:open="(v: boolean) => !v && (cuePointTrack = null)">
+			<template #content>
+				<UCard class="w-full max-w-2xl">
+					<template #header>
+						<div class="flex items-center justify-between">
+							<div>
+								<h3 class="font-semibold">
+									Cue Points
+								</h3>
+								<p class="text-sm text-muted">
+									{{ cuePointTrack?.title }} - {{ cuePointTrack?.artist || '-' }}
+								</p>
+							</div>
+							<UButton variant="ghost" icon="lucide:x" size="sm" @click="cuePointTrack = null" />
+						</div>
+					</template>
+					<RekordboxCuePointEditor
+						v-if="cuePointTrack?.rekordboxId && cuePointTrack?.localPath"
+						:track-id="cuePointTrack.id"
+						:rekordbox-id="cuePointTrack.rekordboxId"
+						:file-path="cuePointTrack.localPath"
+					/>
+				</UCard>
+			</template>
+		</UModal>
+
+		<!-- Metadata Editor Modal -->
+		<ModalMetadataEditor
+			:track="editingTrack"
+			@close="editingTrack = null"
+			@saved="editingTrack = null"
+		/>
+
+		<!-- Playlist Selector Modal -->
+		<UModal v-model:open="showPlaylistModal">
+			<template #content>
+				<UCard>
+					<template #header>
+						<div class="flex items-center justify-between">
+							<h3 class="font-semibold">
+								Add to Rekordbox Playlist
+							</h3>
+							<UButton variant="ghost" icon="lucide:x" size="sm" @click="showPlaylistModal = false" />
+						</div>
+					</template>
+					<RekordboxPlaylistSelector
+						@selected="handlePlaylistSelect"
+					/>
+				</UCard>
+			</template>
+		</UModal>
+
+		<!-- Manual Match Modal -->
+		<TasksManualMatchModal
+			:open="showChangeMatch"
+			:title="changeMatchTrack?.title || ''"
+			:artist="changeMatchTrack?.artist || ''"
+			:duration="changeMatchTrack?.duration || 0"
+			:current-youtube-id="changeMatchTrack?.youtubeId || undefined"
+			:current-confidence="changeMatchTrack?.matchConfidence || undefined"
+			@close="showChangeMatch = false"
+			@select="handleChangeMatchSelect"
+		/>
+
 		<!-- Spectrogram Viewer Modal -->
 		<QualityReviewModal
 			:show="showSpectrogram"
@@ -260,218 +342,157 @@
 </template>
 
 <script lang="ts" setup>
-	import type { TableColumn, TableSort } from "@nuxt/ui";
-	import type { Track, TrackStatus } from "~/types/track";
-	import { open } from "@tauri-apps/plugin-shell";
+	import type { TableColumn } from "@nuxt/ui";
+	import type { Row as TableRow, Column } from "@tanstack/table-core";
+	import type { Track, YouTubeSearchResult } from "~/types/track";
+	import { h } from "vue";
+
+	definePageMeta({ layout: "wide" });
 
 	const tracksStore = useTracksStore();
 	const rekordbox = useRekordbox();
 	const downloader = useDownloader();
 	const trackStatus = useTrackStatus();
 	const notify = useNotifications();
+	const filters = useLibraryFilters();
 
-	const filterStatus = ref<TrackStatus | "all">("all");
-	const searchQuery = ref("");
+	// Local state
 	const selectedTracks = ref<string[]>([]);
-	const downloadingTrack = ref<string | null>(null);
+	const showBulkTagPopover = ref(false);
+	const showPlaylistModal = ref(false);
+	const drawerTrack = ref<Track | null>(null);
 
 	const showDeleteModal = ref(false);
 	const trackToDelete = ref<Track | null>(null);
-
+	const editingTrack = ref<Track | null>(null);
+	const cuePointTrack = ref<Track | null>(null);
 	const spectrogramTrack = ref<Track | null>(null);
 	const showSpectrogram = computed(() => spectrogramTrack.value !== null);
+	const playlistTrack = ref<Track | null>(null);
 
 	const showExportModal = ref(false);
 	const tracksToExport = ref<Track[]>([]);
 
-	// Pagination
-	const PAGE_SIZE = 50;
-	const displayCount = ref(PAGE_SIZE);
+	const showChangeMatch = ref(false);
+	const changeMatchTrack = ref<Track | null>(null);
 
-	// Sorting
-	const sort = ref<TableSort>({ column: "createdAt", direction: "desc" });
+	const energyColorMap: Record<string, "info" | "success" | "warning" | "error"> = {
+		chill: "info",
+		medium: "success",
+		high: "warning",
+		peak: "error"
+	};
 
-	// Table columns
-	const columns: TableColumn<Track>[] = [
-		{
-			id: "checkbox",
-			label: "",
-			class: "w-10"
-		},
-		{
-			id: "title",
-			accessorKey: "title",
-			header: "Title / Artist",
-			sortable: true,
-			class: "min-w-[200px]"
-		},
-		{
-			id: "album",
-			accessorKey: "album",
-			header: "Album",
-			sortable: true,
-			class: "w-[120px]"
-		},
-		{
-			id: "duration",
-			accessorKey: "duration",
-			header: "Time",
-			sortable: true,
-			class: "w-[70px]"
-		},
-		{
-			id: "bpm",
-			accessorKey: "bpm",
-			header: "BPM",
-			sortable: true,
-			class: "w-[55px]"
-		},
-		{
-			id: "key",
-			accessorKey: "key",
-			header: "Key",
-			sortable: true,
-			class: "w-[55px]"
-		},
-		{
-			id: "status",
-			accessorKey: "status",
-			header: "Status",
-			sortable: true,
-			class: "w-[90px]"
-		},
-		{
-			id: "createdAt",
-			accessorKey: "createdAt",
-			header: "Added",
-			sortable: true,
-			class: "w-[90px]"
-		},
-		{
-			id: "actions",
-			label: "",
-			class: "w-[100px]"
-		}
-	];
-
-	const statusOptions = [
-		{ label: "All", value: "all" },
-		{ label: "Existing", value: "existing" },
-		{ label: "New", value: "new" },
-		{ label: "Matched", value: "matched" },
-		{ label: "Downloaded", value: "downloaded" },
-		{ label: "Imported", value: "imported" }
-	];
-
-	// Reset pagination when filters or sorting change
-	watch([filterStatus, searchQuery, sort], () => {
-		displayCount.value = PAGE_SIZE;
+	// Clear selection when filters change
+	watch(() => filters.activeFilterCount.value, () => {
+		selectedTracks.value = [];
 	});
 
-	function handleSort(newSort: TableSort) {
-		sort.value = newSort;
+	// Sortable header render function — TanStack FlexRender calls this to render clickable headers
+	function sortableHeader(label: string) {
+		return ({ column }: { column: Column<Track> }) => h("button", {
+			class: "flex items-center gap-1 cursor-pointer select-none",
+			onClick: column.getToggleSortingHandler()
+		}, [
+			label,
+			column.getIsSorted() === "asc" ? " \u2191" : column.getIsSorted() === "desc" ? " \u2193" : ""
+		]);
 	}
 
-	const filteredTracks = computed(() => {
-		let tracks = [...tracksStore.tracks];
+	// All columns definition
+	const allColumns: TableColumn<Track>[] = [
+		{ id: "checkbox", label: "", class: "w-10", enableSorting: false },
+		{ id: "title", accessorKey: "title", header: sortableHeader("Title / Artist"), enableSorting: true },
+		{ id: "album", accessorKey: "album", header: sortableHeader("Album"), enableSorting: true, class: "w-[120px]" },
+		{ id: "duration", accessorKey: "duration", header: sortableHeader("Time"), enableSorting: true, class: "w-[70px]" },
+		{ id: "bpm", accessorKey: "bpm", header: sortableHeader("BPM"), enableSorting: true, class: "w-[55px]" },
+		{ id: "key", accessorKey: "key", header: sortableHeader("Key"), enableSorting: true, class: "w-[55px]" },
+		{ id: "energy", accessorKey: "energy", header: sortableHeader("Energy"), enableSorting: true, class: "w-[70px]" },
+		{ id: "rating", accessorKey: "rating", header: sortableHeader("Rating"), enableSorting: true, class: "w-[90px]" },
+		{ id: "status", accessorKey: "status", header: sortableHeader("Status"), enableSorting: true, class: "w-[90px]" },
+		{ id: "createdAt", accessorKey: "createdAt", header: sortableHeader("Added"), enableSorting: true, class: "w-[90px]" }
+	];
 
-		// Filter by status
-		if (filterStatus.value !== "all") {
-			tracks = tracks.filter((t) => t.status === filterStatus.value);
-		}
-
-		// Filter by search query
-		if (searchQuery.value) {
-			const query = searchQuery.value.toLowerCase();
-			tracks = tracks.filter((t) =>
-				t.title.toLowerCase().includes(query)
-				|| (t.artist?.toLowerCase() || "").includes(query)
-				|| (t.album?.toLowerCase() || "").includes(query)
-				|| (t.key?.toLowerCase() || "").includes(query)
-				|| (t.genre?.toLowerCase() || "").includes(query)
-			);
-		}
-
-		// Sort tracks
-		if (sort.value.column) {
-			tracks.sort((a, b) => {
-				let aVal: string | number | null = null;
-				let bVal: string | number | null = null;
-
-				switch (sort.value.column) {
-				case "title":
-					aVal = a.title.toLowerCase();
-					bVal = b.title.toLowerCase();
-					break;
-				case "album":
-					aVal = a.album?.toLowerCase() || "";
-					bVal = b.album?.toLowerCase() || "";
-					break;
-				case "duration":
-					aVal = a.duration || 0;
-					bVal = b.duration || 0;
-					break;
-				case "bpm":
-					aVal = a.bpm || 0;
-					bVal = b.bpm || 0;
-					break;
-				case "key":
-					aVal = a.key || "";
-					bVal = b.key || "";
-					break;
-				case "status":
-					aVal = a.status;
-					bVal = b.status;
-					break;
-				case "createdAt":
-					aVal = new Date(a.createdAt).getTime();
-					bVal = new Date(b.createdAt).getTime();
-					break;
-				}
-
-				if (aVal === null || bVal === null) return 0;
-				if (aVal < bVal) return sort.value.direction === "asc" ? -1 : 1;
-				if (aVal > bVal) return sort.value.direction === "asc" ? 1 : -1;
-				return 0;
-			});
-		}
-
-		return tracks;
+	const visibleColumns = computed(() => {
+		const alwaysVisible = new Set(["checkbox", "title"]);
+		return allColumns.filter((col) =>
+			alwaysVisible.has(col.id!) || filters.columnVisibility.value[col.id!] !== false
+		);
 	});
 
-	// Paginated tracks for display
-	const paginatedTracks = computed(() => {
-		return filteredTracks.value.slice(0, displayCount.value);
-	});
-
-	const hasMoreTracks = computed(() => {
-		return displayCount.value < filteredTracks.value.length;
-	});
-
-	const remainingCount = computed(() => {
-		return filteredTracks.value.length - displayCount.value;
-	});
-
-	// Selection helpers
+	// Selection
 	const allSelected = computed(() => {
-		return paginatedTracks.value.length > 0
-			&& paginatedTracks.value.every((t) => selectedTracks.value.includes(t.id));
+		return filters.paginatedTracks.value.length > 0
+			&& filters.paginatedTracks.value.every((t) => selectedTracks.value.includes(t.id));
 	});
 
 	const someSelected = computed(() => {
-		return paginatedTracks.value.some((t) => selectedTracks.value.includes(t.id));
+		return filters.paginatedTracks.value.some((t) => selectedTracks.value.includes(t.id));
 	});
 
-	function loadMore() {
-		displayCount.value = Math.min(
-			displayCount.value + PAGE_SIZE,
-			filteredTracks.value.length
-		);
+	function toggleTrack(id: string) {
+		const index = selectedTracks.value.indexOf(id);
+		if (index >= 0) {
+			selectedTracks.value.splice(index, 1);
+		} else {
+			selectedTracks.value.push(id);
+		}
 	}
 
-	const downloadedTracks = computed(() =>
-		tracksStore.tracks.filter((t) => t.status === "downloaded")
-	);
+	function toggleAllVisible(selected: boolean) {
+		if (selected) {
+			const ids = filters.paginatedTracks.value.map((t) => t.id);
+			selectedTracks.value = [...new Set([...selectedTracks.value, ...ids])];
+		} else {
+			const ids = new Set(filters.paginatedTracks.value.map((t) => t.id));
+			selectedTracks.value = selectedTracks.value.filter((id) => !ids.has(id));
+		}
+	}
+
+	function clearSelection() {
+		selectedTracks.value = [];
+	}
+
+	// Row click → open drawer
+	function onRowSelect(_e: Event, row: TableRow<Track>) {
+		drawerTrack.value = row.original;
+	}
+
+	// Keyboard shortcuts
+	useEventListener("keydown", (e: KeyboardEvent) => {
+		const target = e.target as HTMLElement;
+		if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return;
+		const meta = e.metaKey || e.ctrlKey;
+		if (meta && e.key === "a") {
+			e.preventDefault();
+			toggleAllVisible(true);
+		} else if (e.key === "Delete" || e.key === "Backspace") {
+			if (selectedTracks.value.length > 0) {
+				e.preventDefault();
+				deleteSelected();
+			}
+		}
+	});
+
+	// Formatting
+	function formatDuration(ms: number | null): string {
+		if (!ms) return "-";
+		const totalSeconds = Math.floor(ms / 1000);
+		const minutes = Math.floor(totalSeconds / 60);
+		const seconds = totalSeconds % 60;
+		return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+	}
+
+	function formatDate(dateStr: string): string {
+		return new Date(dateStr).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit" });
+	}
+
+	function setRating(trackId: string, rating: number | null) {
+		tracksStore.updateTrack(trackId, { rating });
+	}
+
+	// Bulk actions
+	const downloadedTracks = computed(() => tracksStore.tracks.filter((t) => t.status === "downloaded"));
 
 	const canDownloadSelected = computed(() =>
 		selectedTracks.value.some((id) => {
@@ -487,77 +508,59 @@
 		})
 	);
 
-	onMounted(async () => {
-		await tracksStore.loadTracks();
+	const canPushSelected = computed(() =>
+		selectedTracks.value.some((id) => {
+			const track = tracksStore.tracks.find((t) => t.id === id);
+			return !!track?.rekordboxId;
+		})
+	);
+
+	const canReimportSelected = computed(() =>
+		selectedTracks.value.some((id) => {
+			const track = tracksStore.tracks.find((t) => t.id === id);
+			return track?.status === "deleted_from_rekordbox" && track.localPath;
+		})
+	);
+
+	const canAddToPlaylist = computed(() =>
+		selectedTracks.value.some((id) => {
+			const track = tracksStore.tracks.find((t) => t.id === id);
+			return !!track?.rekordboxId;
+		})
+	);
+
+	const bulkMoreActions = computed(() => {
+		const rekordboxOps = [
+			{ label: "Export to Rekordbox", icon: "lucide:hard-drive-upload", disabled: !canExportSelected.value, onSelect: () => exportSelected() },
+			{ label: "Push to Rekordbox", icon: "lucide:upload", disabled: !canPushSelected.value, onSelect: () => pushSelectedToRekordbox() },
+			{ label: "Re-import to Rekordbox", icon: "lucide:undo-2", disabled: !canReimportSelected.value, onSelect: () => reimportSelected() }
+		];
+		const playlistOps = [
+			{ label: "Add to RB Playlist", icon: "lucide:list-music", disabled: !canAddToPlaylist.value, onSelect: () => { showPlaylistModal.value = true; } }
+		];
+		return [rekordboxOps, playlistOps];
 	});
 
-	function toggleTrack(id: string) {
-		const index = selectedTracks.value.indexOf(id);
-		if (index >= 0) {
-			selectedTracks.value.splice(index, 1);
-		} else {
-			selectedTracks.value.push(id);
+	function bulkAddTags(newTags: string[]) {
+		for (const id of selectedTracks.value) {
+			const track = tracksStore.tracks.find((t) => t.id === id);
+			if (track) {
+				const existing = track.tags || [];
+				const merged = [...new Set([...existing, ...newTags])];
+				tracksStore.updateTrack(id, { tags: merged });
+			}
 		}
+		showBulkTagPopover.value = false;
 	}
 
-	function toggleAllVisible(selected: boolean) {
-		if (selected) {
-			const ids = paginatedTracks.value.map((t) => t.id);
-			selectedTracks.value = [...new Set([...selectedTracks.value, ...ids])];
-		} else {
-			const ids = new Set(paginatedTracks.value.map((t) => t.id));
-			selectedTracks.value = selectedTracks.value.filter((id) => !ids.has(id));
-		}
-	}
-
-	function clearSelection() {
-		selectedTracks.value = [];
-	}
-
-	function formatDuration(ms: number | null): string {
-		if (!ms) return "-";
-		const totalSeconds = Math.floor(ms / 1000);
-		const minutes = Math.floor(totalSeconds / 60);
-		const seconds = totalSeconds % 60;
-		return `${minutes}:${seconds.toString().padStart(2, "0")}`;
-	}
-
-	function formatDate(dateStr: string): string {
-		const date = new Date(dateStr);
-		return date.toLocaleDateString("en-US", {
-			month: "short",
-			day: "numeric",
-			year: "2-digit"
-		});
-	}
-
-	async function downloadSingleTrack(track: Track) {
-		downloadingTrack.value = track.id;
-		try {
-			await downloader.downloadTrack(track);
-			notify.success(`Downloaded "${track.title}"`);
-		} catch (e) {
-			notify.error(`Failed to download "${track.title}"`);
-		} finally {
-			downloadingTrack.value = null;
-		}
-	}
-
+	// Track actions
 	async function downloadSelected() {
 		const tracks = tracksStore.tracks.filter((t) =>
-			selectedTracks.value.includes(t.id)
-			&& t.status === "matched"
-			&& t.youtubeId
-			&& !t.localPath
+			selectedTracks.value.includes(t.id) && t.status === "matched" && t.youtubeId && !t.localPath
 		);
 		await downloader.downloadTracks(tracks);
 		notify.success(`Downloaded ${tracks.length} tracks`);
 		clearSelection();
-	}
-
-	async function openInFinder(path: string) {
-		const folder = path.substring(0, path.lastIndexOf("/"));
-		await open(folder);
 	}
 
 	function confirmDelete(track: Track) {
@@ -582,13 +585,15 @@
 		clearSelection();
 	}
 
+	// Rekordbox actions
 	async function syncFromRekordbox() {
 		try {
-			const count = await rekordbox.syncFromRekordbox();
-			notify.success(`Synced ${count} tracks from Rekordbox`);
-		} catch (e) {
+			const result = await rekordbox.syncAndSave();
+			let msg = `Synced ${result.addedCount} new tracks from Rekordbox`;
+			if (result.removedCount > 0) msg += `, ${result.removedCount} removed`;
+			notify.success(msg);
+		} catch {
 			notify.error("Failed to sync from Rekordbox");
-			console.error("Failed to sync from Rekordbox:", e);
 		}
 	}
 
@@ -599,25 +604,105 @@
 	}
 
 	async function exportSelected() {
-		const tracks = tracksStore.tracks.filter((t) =>
-			selectedTracks.value.includes(t.id)
-			&& t.localPath
-			&& t.status === "downloaded"
+		tracksToExport.value = tracksStore.tracks.filter((t) =>
+			selectedTracks.value.includes(t.id) && t.localPath && t.status === "downloaded"
 		);
-		tracksToExport.value = tracks;
 		await rekordbox.checkStatus();
 		showExportModal.value = true;
 	}
 
 	async function doExport() {
 		try {
-			const result = await rekordbox.importToRekordbox(tracksToExport.value);
+			await rekordbox.importToRekordbox(tracksToExport.value);
 			notify.success(`Exported ${tracksToExport.value.length} tracks to Rekordbox`);
 			showExportModal.value = false;
 			clearSelection();
-		} catch (e) {
+		} catch {
 			notify.error("Failed to export to Rekordbox");
-			console.error("Failed to export:", e);
 		}
 	}
+
+	async function pushSelectedToRekordbox() {
+		const tracks = tracksStore.tracks.filter((t) => selectedTracks.value.includes(t.id) && t.rekordboxId);
+		if (tracks.length === 0) return;
+		try {
+			const result = await rekordbox.pushBulkMetadataToRekordbox(tracks);
+			notify.success(`Pushed ${result.success} tracks to Rekordbox${result.failed > 0 ? `, ${result.failed} failed` : ""}`);
+			clearSelection();
+		} catch {
+			notify.error("Failed to push metadata");
+		}
+	}
+
+	async function reimportSelected() {
+		const tracks = tracksStore.tracks.filter((t) =>
+			selectedTracks.value.includes(t.id) && t.status === "deleted_from_rekordbox" && t.localPath
+		);
+		if (tracks.length === 0) return;
+		try {
+			const result = await rekordbox.importToRekordbox(tracks);
+			if (result.success) {
+				for (const track of tracks) {
+					await tracksStore.updateTrack(track.id, { status: "imported" });
+				}
+				notify.success(`Re-imported ${result.imported_count} tracks to Rekordbox`);
+			}
+			clearSelection();
+		} catch (e) {
+			notify.error(`Failed to re-import: ${e instanceof Error ? e.message : e}`);
+		}
+	}
+
+	// Match change
+	function openChangeMatch(track: Track) {
+		changeMatchTrack.value = track;
+		showChangeMatch.value = true;
+	}
+
+	async function handleChangeMatchSelect(result: YouTubeSearchResult) {
+		if (!changeMatchTrack.value) return;
+		await tracksStore.setMatch(changeMatchTrack.value.id, result.id, "high", "Manual selection");
+		await tracksStore.updateTrack(changeMatchTrack.value.id, { status: "matched" });
+		showChangeMatch.value = false;
+		changeMatchTrack.value = null;
+		notify.success("Match updated successfully");
+	}
+
+	// Playlist handling (from drawer or bulk)
+	async function handlePlaylistSelect(playlist: { id: string | null; name: string }) {
+		showPlaylistModal.value = false;
+		if (!playlist.id) return;
+
+		// If from drawer (single track)
+		if (playlistTrack.value) {
+			if (!playlistTrack.value.rekordboxId) return;
+			try {
+				const added = await rekordbox.addToPlaylist(playlist.id, [playlistTrack.value.rekordboxId]);
+				notify.success(`Added to "${playlist.name}"`);
+			} catch (e) {
+				notify.error(`Failed to add to playlist: ${e instanceof Error ? e.message : e}`);
+			}
+			playlistTrack.value = null;
+			return;
+		}
+
+		// Bulk
+		const contentIds = tracksStore.tracks
+			.filter((t) => selectedTracks.value.includes(t.id) && t.rekordboxId)
+			.map((t) => t.rekordboxId!);
+		if (contentIds.length === 0) return;
+		try {
+			const added = await rekordbox.addToPlaylist(playlist.id, contentIds);
+			notify.success(`Added ${added} tracks to "${playlist.name}"`);
+			clearSelection();
+		} catch (e) {
+			notify.error(`Failed to add to playlist: ${e instanceof Error ? e.message : e}`);
+		}
+	}
+
+	// Initialize
+	onMounted(async () => {
+		await tracksStore.loadTracks();
+		await filters.loadPersistedState();
+	});
 </script>
