@@ -38,9 +38,12 @@ tokio = { version = "1", features = [
   "time"
 ] }
 dirs = "5"
+lofty = "0.22"
+stratum-dsp = "1.0"
 chrono = "0.4"
 tracing = "0.1"
 tracing-subscriber = "0.3"
+notify = "7"
 fix-path-env = { git = "https://github.com/tauri-apps/fix-path-env-rs", version = "0.0.0" }
 
 [dependencies.tauri]
