@@ -58,6 +58,39 @@
 					<UIcon name="lucide:check-circle" class="size-8 text-primary shrink-0" />
 				</div>
 
+				<!-- Sync history info -->
+				<div v-if="syncHistory" class="p-3 rounded-lg bg-info/10 border border-info/20">
+					<div class="flex items-center gap-2 text-sm">
+						<UIcon name="lucide:clock" class="size-4 text-info" />
+						<span>Last synced {{ formatSyncDate(syncHistory.syncedAt) }} — {{ syncHistory.tracksAdded }} tracks added</span>
+					</div>
+				</div>
+
+				<!-- Sync mode selector -->
+				<div v-if="syncHistory" class="space-y-2">
+					<label class="text-sm font-medium">Import Mode</label>
+					<div class="flex gap-3">
+						<label class="flex items-center gap-2 cursor-pointer">
+							<input
+								type="radio"
+								:checked="localSyncMode === 'new_only'"
+								class="accent-primary"
+								@change="updateSyncMode('new_only')"
+							>
+							<span class="text-sm">New tracks only</span>
+						</label>
+						<label class="flex items-center gap-2 cursor-pointer">
+							<input
+								type="radio"
+								:checked="localSyncMode === 'all'"
+								class="accent-primary"
+								@change="updateSyncMode('all')"
+							>
+							<span class="text-sm">All tracks</span>
+						</label>
+					</div>
+				</div>
+
 				<p class="text-sm text-muted">
 					Click "Load Tracks" to continue, or change playlist if needed.
 				</p>
@@ -134,9 +167,9 @@
 </template>
 
 <script lang="ts" setup>
-	import type { SpotifyPlaylist } from "~/types/track";
+	import type { SpotifyPlaylist, SyncHistory } from "~/types/track";
 
-	defineProps<{
+	const props = defineProps<{
 		isAuthenticated: boolean
 		isConnecting: boolean
 		isLoading: boolean
@@ -144,13 +177,33 @@
 		selectedPlaylist: SpotifyPlaylist | null
 		showSelector: boolean
 		isDefaultPlaylist: boolean
+		syncHistory: SyncHistory | null
+		syncMode: "all" | "new_only"
 	}>();
 
-	defineEmits<{
+	const emit = defineEmits<{
 		connect: []
 		refresh: []
 		select: [playlist: SpotifyPlaylist]
 		showSelector: []
 		hideSelector: []
+		"update:syncMode": [mode: "all" | "new_only"]
 	}>();
+
+	const localSyncMode = computed(() => props.syncMode);
+
+	function updateSyncMode(mode: "all" | "new_only") {
+		emit("update:syncMode", mode);
+	}
+
+	function formatSyncDate(dateStr: string): string {
+		const date = new Date(dateStr);
+		return date.toLocaleDateString(undefined, {
+			month: "short",
+			day: "numeric",
+			year: "numeric",
+			hour: "2-digit",
+			minute: "2-digit"
+		});
+	}
 </script>

@@ -6,6 +6,14 @@
 		/>
 
 		<div v-else class="space-y-4">
+			<!-- Sync mode banner -->
+			<div v-if="syncMode === 'new_only'" class="p-3 rounded-lg bg-info/10 border border-info/20">
+				<div class="flex items-center gap-2 text-sm">
+					<UIcon name="lucide:filter" class="size-4 text-info" />
+					<span>Showing only tracks added since last sync</span>
+				</div>
+			</div>
+
 			<div class="flex items-center justify-between">
 				<div>
 					<h3 class="text-lg font-semibold">
@@ -30,16 +38,28 @@
 				Loaded {{ totalCount }} of {{ totalInPlaylist }} tracks
 			</div>
 
-			<div class="max-h-[400px] overflow-y-auto space-y-2">
+			<div ref="trackListRef" class="max-h-[400px] overflow-y-auto space-y-2">
 				<div
-					v-for="track in tracks"
+					v-for="(track, index) in tracks"
 					:key="track.id"
+					draggable="true"
 					class="flex items-center gap-4 p-3 rounded-lg border"
-					:class="isInLibrary(track) ? 'opacity-50 border-muted' : 'border-muted hover:border-primary/50'"
+					:class="[
+						getDuplicateResult(track)?.isDuplicate ? 'opacity-50 border-muted' : 'border-muted hover:border-primary/50',
+						draggedIndex === index ? 'opacity-30' : ''
+					]"
+					@dragstart="onDragStart(index, $event)"
+					@dragover="onDragOver($event)"
+					@drop="onDrop(index)"
+					@dragend="onDragEnd"
 				>
+					<UIcon
+						name="lucide:grip-vertical"
+						class="size-4 text-muted cursor-grab shrink-0"
+					/>
 					<UCheckbox
 						:model-value="isSelected(track.id)"
-						:disabled="isInLibrary(track)"
+						:disabled="getDuplicateResult(track)?.isDuplicate ?? false"
 						@update:model-value="$emit('toggle', track.id)"
 					/>
 					<img
@@ -58,8 +78,13 @@
 					<div class="text-sm text-muted">
 						{{ formatDuration(track.duration) }}
 					</div>
-					<UBadge v-if="isInLibrary(track)" variant="subtle" size="sm">
-						In Library
+					<UBadge
+						v-if="getDuplicateResult(track)?.isDuplicate"
+						:variant="getDuplicateResult(track)?.matchType === 'fuzzy' ? 'solid' : 'subtle'"
+						:color="getDuplicateResult(track)?.matchType === 'fuzzy' ? 'warning' : 'neutral'"
+						size="sm"
+					>
+						{{ getDuplicateResult(track)?.matchType === 'fuzzy' ? 'Possible Duplicate' : 'In Library' }}
 					</UBadge>
 				</div>
 
@@ -82,11 +107,12 @@
 
 <script lang="ts" setup>
 	import type { SpotifyTrack } from "~/types/track";
+	import type { DuplicateResult } from "~/composables/useDuplicateDetection";
 
 	const props = defineProps<{
 		tracks: SpotifyTrack[]
 		selectedIds: string[]
-		libraryKeys: Set<string>
+		duplicateMap: Map<string, DuplicateResult>
 		isLoading: boolean
 		isLoadingMore: boolean
 		hasMore: boolean
@@ -94,28 +120,63 @@
 		totalInPlaylist: number
 		pageSize: number
 		playlistName: string
+		syncMode?: "all" | "new_only"
 	}>();
 
-	defineEmits<{
+	const emit = defineEmits<{
 		toggle: [trackId: string]
 		selectAll: []
 		deselectAll: []
 		loadMore: []
+		reorder: [trackIds: string[]]
 	}>();
+
+	const trackListRef = ref<HTMLElement | null>(null);
+
+	// Drag-and-drop via native HTML5 drag
+	const draggedIndex = ref<number | null>(null);
+
+	function onDragStart(index: number, e: DragEvent) {
+		draggedIndex.value = index;
+		if (e.dataTransfer) {
+			e.dataTransfer.effectAllowed = "move";
+		}
+	}
+
+	function onDragOver(e: DragEvent) {
+		e.preventDefault();
+		if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+	}
+
+	function onDrop(targetIndex: number) {
+		if (draggedIndex.value === null || draggedIndex.value === targetIndex) return;
+		emit("reorder", reorderArray(props.tracks.map((t) => t.id), draggedIndex.value, targetIndex));
+		draggedIndex.value = null;
+	}
+
+	function onDragEnd() {
+		draggedIndex.value = null;
+	}
+
+	function reorderArray(ids: string[], from: number, to: number): string[] {
+		const result = [...ids];
+		const [moved] = result.splice(from, 1);
+		if (moved !== undefined) result.splice(to, 0, moved);
+		return result;
+	}
 
 	const totalCount = computed(() => props.tracks.length);
 	const selectedCount = computed(() => props.selectedIds.length);
 	const skippedCount = computed(() =>
-		props.tracks.filter((t) => isInLibrary(t)).length
+		props.tracks.filter((t) => getDuplicateResult(t)?.isDuplicate).length
 	);
 
 	function isSelected(trackId: string): boolean {
 		return props.selectedIds.includes(trackId);
 	}
 
-	function isInLibrary(track: SpotifyTrack): boolean {
-		const key = `${track.title.toLowerCase()}|${track.artist.toLowerCase()}`;
-		return props.libraryKeys.has(key);
+	function getDuplicateResult(track: SpotifyTrack): DuplicateResult | undefined {
+		return props.duplicateMap.get(track.id);
 	}
 
 	function formatDuration(ms: number): string {

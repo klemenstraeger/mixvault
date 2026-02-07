@@ -100,8 +100,11 @@ export const usePipelineStore = defineStore("pipeline", () => {
 			album: string
 			duration: number
 			addedAt: string
+			spotifyArtistId?: string | null
 		}>
 		concurrency?: Partial<PipelineConcurrency>
+		targetPlaylistId?: string | null
+		targetPlaylistName?: string | null
 	}): Promise<BatchJob> {
 		const batchId = `batch_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 		const now = new Date().toISOString();
@@ -125,6 +128,7 @@ export const usePipelineStore = defineStore("pipeline", () => {
 				album: item.album,
 				duration: item.duration,
 				addedAt: item.addedAt,
+				spotifyArtistId: item.spotifyArtistId || null,
 				stage: "matching" as const,
 				status: "pending" as const,
 				youtubeId: null,
@@ -155,6 +159,8 @@ export const usePipelineStore = defineStore("pipeline", () => {
 				total: newItems.length,
 				matching: { ...emptyStageProgress(), pending: newItems.length }
 			},
+			targetPlaylistId: params.targetPlaylistId || null,
+			targetPlaylistName: params.targetPlaylistName || null,
 			createdAt: now,
 			startedAt: null,
 			completedAt: null
@@ -169,6 +175,184 @@ export const usePipelineStore = defineStore("pipeline", () => {
 		await persistTaskItemBatch(newItems);
 
 		return job;
+	}
+
+	async function createLocalBatchJob(params: {
+		items: Array<{
+			trackId: string
+			title: string
+			artist: string
+			album: string
+			duration: number
+			localPath: string
+		}>
+		concurrency?: Partial<PipelineConcurrency>
+	}): Promise<BatchJob> {
+		const batchId = `batch_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+		const now = new Date().toISOString();
+
+		const concurrency: PipelineConcurrency = {
+			matching: params.concurrency?.matching ?? PIPELINE.DEFAULT_MATCHING_CONCURRENCY,
+			downloading: params.concurrency?.downloading ?? PIPELINE.DEFAULT_DOWNLOAD_CONCURRENCY,
+			importing: params.concurrency?.importing ?? PIPELINE.DEFAULT_IMPORT_CONCURRENCY
+		};
+
+		const newItems: TaskItem[] = params.items.map((item) => {
+			const itemId = `task_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+			return {
+				id: itemId,
+				batchId,
+				trackId: item.trackId,
+				spotifyTrackId: "",
+				title: item.title,
+				artist: item.artist,
+				album: item.album,
+				duration: item.duration,
+				addedAt: now,
+				stage: "importing" as const,
+				status: "pending" as const,
+				youtubeId: null,
+				matchConfidence: null,
+				matchReason: null,
+				localPath: item.localPath,
+				downloadProgress: 100,
+				retryCount: 0,
+				maxRetries: PIPELINE.MAX_RETRIES,
+				lastError: null,
+				nextRetryAt: null,
+				sourceType: "local" as const,
+				createdAt: now,
+				startedAt: null,
+				completedAt: null
+			};
+		});
+
+		const job: BatchJob = {
+			id: batchId,
+			status: "pending",
+			playlistId: "",
+			playlistName: "Local Import",
+			playlistImageUrl: null,
+			concurrency,
+			itemIds: newItems.map((i) => i.id),
+			progress: {
+				total: newItems.length,
+				matching: { ...emptyStageProgress(), completed: newItems.length },
+				downloading: { ...emptyStageProgress(), completed: newItems.length },
+				importing: { ...emptyStageProgress(), pending: newItems.length }
+			},
+			createdAt: now,
+			startedAt: null,
+			completedAt: null
+		};
+
+		batchJobs.value.unshift(job);
+		taskItems.value.push(...newItems);
+
+		await persistBatchJob(job);
+		await persistTaskItemBatch(newItems);
+
+		return job;
+	}
+
+	async function createUrlBatchJob(params: {
+		items: Array<{
+			trackId: string
+			title: string
+			artist: string
+			album: string
+			duration: number
+			sourceUrl: string
+			sourceType: "youtube" | "soundcloud" | "bandcamp" | "url"
+		}>
+		concurrency?: Partial<PipelineConcurrency>
+	}): Promise<BatchJob> {
+		const batchId = `batch_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+		const now = new Date().toISOString();
+
+		const concurrency: PipelineConcurrency = {
+			matching: params.concurrency?.matching ?? PIPELINE.DEFAULT_MATCHING_CONCURRENCY,
+			downloading: params.concurrency?.downloading ?? PIPELINE.DEFAULT_DOWNLOAD_CONCURRENCY,
+			importing: params.concurrency?.importing ?? PIPELINE.DEFAULT_IMPORT_CONCURRENCY
+		};
+
+		const newItems: TaskItem[] = params.items.map((item) => {
+			const itemId = `task_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+			return {
+				id: itemId,
+				batchId,
+				trackId: item.trackId,
+				spotifyTrackId: "",
+				title: item.title,
+				artist: item.artist,
+				album: item.album,
+				duration: item.duration,
+				addedAt: now,
+				stage: "downloading" as const,
+				status: "pending" as const,
+				youtubeId: null,
+				matchConfidence: null,
+				matchReason: null,
+				localPath: null,
+				downloadProgress: 0,
+				retryCount: 0,
+				maxRetries: PIPELINE.MAX_RETRIES,
+				lastError: null,
+				nextRetryAt: null,
+				sourceType: "url" as const,
+				sourceUrl: item.sourceUrl,
+				createdAt: now,
+				startedAt: null,
+				completedAt: null
+			};
+		});
+
+		const job: BatchJob = {
+			id: batchId,
+			status: "pending",
+			playlistId: "",
+			playlistName: "URL Import",
+			playlistImageUrl: null,
+			concurrency,
+			itemIds: newItems.map((i) => i.id),
+			progress: {
+				total: newItems.length,
+				matching: { ...emptyStageProgress(), completed: newItems.length },
+				downloading: { ...emptyStageProgress(), pending: newItems.length },
+				importing: emptyStageProgress()
+			},
+			createdAt: now,
+			startedAt: null,
+			completedAt: null
+		};
+
+		batchJobs.value.unshift(job);
+		taskItems.value.push(...newItems);
+
+		await persistBatchJob(job);
+		await persistTaskItemBatch(newItems);
+
+		return job;
+	}
+
+	function getAwaitingReviewItems(batchId?: string): TaskItem[] {
+		if (batchId) {
+			return taskItems.value.filter(
+				(i) => i.batchId === batchId && i.status === "awaiting_review"
+			);
+		}
+		return taskItems.value.filter((i) => i.status === "awaiting_review");
+	}
+
+	async function overrideMatch(itemId: string, youtubeResult: { id: string, title: string, duration: number }): Promise<void> {
+		await updateTaskItem(itemId, {
+			youtubeId: youtubeResult.id,
+			matchConfidence: "high",
+			matchReason: "Manual selection",
+			status: "pending",
+			stage: "downloading",
+			lastError: null
+		});
 	}
 
 	async function updateTaskItem(id: string, updates: Partial<TaskItem>): Promise<void> {
@@ -262,6 +446,14 @@ export const usePipelineStore = defineStore("pipeline", () => {
 		await deleteTaskItems([itemId]);
 	}
 
+	async function reorderItems(batchId: string, newItemIds: string[]): Promise<void> {
+		const batch = batchJobs.value.find((b) => b.id === batchId);
+		if (!batch) return;
+
+		batch.itemIds = newItemIds;
+		await persistBatchJobUpdate(batchId, { itemIds: newItemIds });
+	}
+
 	function computeBatchProgress(batchId: string): BatchProgress {
 		const items = getItemsForBatch(batchId);
 		const stageOrder: PipelineStage[] = ["matching", "downloading", "importing"];
@@ -277,13 +469,15 @@ export const usePipelineStore = defineStore("pipeline", () => {
 
 			// Items that advanced past earlier stages count as completed there
 			for (let i = 0; i < currentStageIndex; i++) {
-				progress[stageOrder[i]].completed++;
+				const stage = stageOrder[i];
+				if (stage) progress[stage].completed++;
 			}
 
 			// Count current stage status
 			const stageProgress = progress[item.stage];
 			switch (item.status) {
 				case "pending":
+				case "awaiting_review":
 					stageProgress.pending++;
 					break;
 				case "in_progress":
@@ -320,9 +514,13 @@ export const usePipelineStore = defineStore("pipeline", () => {
 		getItemsByStageAndStatus,
 		getBatchById,
 		getTaskItemById,
+		getAwaitingReviewItems,
 		// Actions
 		loadPipeline,
 		createBatchJob,
+		createLocalBatchJob,
+		createUrlBatchJob,
+		overrideMatch,
 		updateTaskItem,
 		updateBatchJob,
 		pauseBatch,
@@ -331,6 +529,7 @@ export const usePipelineStore = defineStore("pipeline", () => {
 		retryAllFailed,
 		removeBatchJob,
 		removeTaskItem,
+		reorderItems,
 		computeBatchProgress
 	};
 });

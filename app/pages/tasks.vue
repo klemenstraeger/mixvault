@@ -9,6 +9,25 @@
 			</p>
 		</div>
 
+		<!-- Review Queue -->
+		<div v-if="awaitingReviewItems.length > 0" class="space-y-4 mb-8">
+			<h2 class="text-lg font-semibold flex items-center gap-2">
+				<UIcon name="lucide:clock" class="size-5 text-warning" />
+				Awaiting Review
+				<UBadge color="warning" variant="subtle" size="sm">
+					{{ awaitingReviewItems.length }}
+				</UBadge>
+			</h2>
+			<TasksReviewQueue
+				:items="awaitingReviewItems"
+				@approve="handleApproveReview"
+				@reject="handleRejectReview"
+				@rematch="handleRematch"
+				@approve-all="handleApproveAll"
+				@reject-all="handleRejectAll"
+			/>
+		</div>
+
 		<!-- Active Batches -->
 		<div v-if="activeBatches.length > 0" class="space-y-4 mb-8">
 			<h2 class="text-lg font-semibold flex items-center gap-2">
@@ -26,6 +45,8 @@
 				@retry-item="handleRetryItem"
 				@remove-batch="requestRemoveBatch"
 				@remove-item="requestRemoveItem"
+				@rematch="handleRematch"
+				@reorder="handleReorder"
 			/>
 		</div>
 
@@ -44,6 +65,8 @@
 				@retry-item="handleRetryItem"
 				@remove-batch="requestRemoveBatch"
 				@remove-item="requestRemoveItem"
+				@rematch="handleRematch"
+				@reorder="handleReorder"
 			/>
 		</div>
 
@@ -61,6 +84,18 @@
 			</template>
 		</EmptyState>
 
+		<!-- Manual Match Modal -->
+		<TasksManualMatchModal
+			:open="manualMatchOpen"
+			:title="manualMatchItem?.title || ''"
+			:artist="manualMatchItem?.artist || ''"
+			:duration="manualMatchItem?.duration || 0"
+			:current-youtube-id="manualMatchItem?.youtubeId || undefined"
+			:current-confidence="manualMatchItem?.matchConfidence || undefined"
+			@close="manualMatchOpen = false"
+			@select="handleManualMatchSelect"
+		/>
+
 		<!-- Confirm removal modal -->
 		<ModalConfirm
 			v-model="confirmOpen"
@@ -75,12 +110,21 @@
 </template>
 
 <script lang="ts" setup>
+	import type { TaskItem } from "~/types/pipeline";
+	import type { YouTubeSearchResult } from "~/types/track";
+
 	const pipelineStore = usePipelineStore();
+	const tracksStore = useTracksStore();
 	const executor = usePipelineExecutor();
 
 	const activeBatches = computed(() => pipelineStore.activeBatches);
 	const completedBatches = computed(() => pipelineStore.completedBatches);
 	const allBatches = computed(() => pipelineStore.batchJobs);
+	const awaitingReviewItems = computed(() => pipelineStore.getAwaitingReviewItems());
+
+	// Manual match modal state
+	const manualMatchOpen = ref(false);
+	const manualMatchItem = ref<TaskItem | null>(null);
 
 	// Confirmation modal state
 	const confirmOpen = ref(false);
@@ -185,5 +229,86 @@
 			pendingAction.value = null;
 		}
 		confirmOpen.value = false;
+	}
+
+	function handleRematch(itemId: string) {
+		const item = pipelineStore.getTaskItemById(itemId);
+		if (!item) return;
+		manualMatchItem.value = item;
+		manualMatchOpen.value = true;
+	}
+
+	async function handleManualMatchSelect(result: YouTubeSearchResult) {
+		if (!manualMatchItem.value) return;
+
+		await pipelineStore.overrideMatch(manualMatchItem.value.id, result);
+
+		// Also update the track in the tracks store
+		const trackId = manualMatchItem.value.trackId;
+		await tracksStore.setMatch(trackId, result.id, "high", "Manual selection");
+
+		// Resume batch if it's completed/paused
+		const batch = pipelineStore.getBatchById(manualMatchItem.value.batchId);
+		if (batch && (batch.status === "completed" || batch.status === "failed")) {
+			await pipelineStore.updateBatchJob(batch.id, { status: "running", completedAt: null });
+			executor.startBatch(batch.id);
+		}
+
+		manualMatchOpen.value = false;
+		manualMatchItem.value = null;
+	}
+
+	async function handleReorder(batchId: string, itemIds: string[]) {
+		await pipelineStore.reorderItems(batchId, itemIds);
+	}
+
+	async function handleApproveReview(itemId: string) {
+		await pipelineStore.updateTaskItem(itemId, {
+			status: "pending",
+			stage: "downloading"
+		});
+		// Resume batch if needed
+		const item = pipelineStore.getTaskItemById(itemId);
+		if (item) {
+			const batch = pipelineStore.getBatchById(item.batchId);
+			if (batch && batch.status !== "running") {
+				await pipelineStore.updateBatchJob(batch.id, { status: "running", completedAt: null });
+				executor.startBatch(batch.id);
+			}
+		}
+	}
+
+	async function handleRejectReview(itemId: string) {
+		await pipelineStore.updateTaskItem(itemId, {
+			status: "skipped",
+			completedAt: new Date().toISOString()
+		});
+	}
+
+	async function handleApproveAll() {
+		for (const item of awaitingReviewItems.value) {
+			await pipelineStore.updateTaskItem(item.id, {
+				status: "pending",
+				stage: "downloading"
+			});
+		}
+		// Resume all affected batches
+		const batchIds = new Set(awaitingReviewItems.value.map((i) => i.batchId));
+		for (const batchId of batchIds) {
+			const batch = pipelineStore.getBatchById(batchId);
+			if (batch && batch.status !== "running") {
+				await pipelineStore.updateBatchJob(batchId, { status: "running", completedAt: null });
+				executor.startBatch(batchId);
+			}
+		}
+	}
+
+	async function handleRejectAll() {
+		for (const item of awaitingReviewItems.value) {
+			await pipelineStore.updateTaskItem(item.id, {
+				status: "skipped",
+				completedAt: new Date().toISOString()
+			});
+		}
 	}
 </script>

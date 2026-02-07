@@ -10,6 +10,17 @@
 			</p>
 		</div>
 
+		<!-- Preset Selector -->
+		<div class="max-w-md mx-auto">
+			<h4 class="font-medium text-sm text-muted uppercase tracking-wide mb-3">
+				Presets
+			</h4>
+			<PipelinePresetSelector
+				:current-config="currentPresetConfig"
+				@apply="applyPreset"
+			/>
+		</div>
+
 		<!-- Concurrency Settings -->
 		<div class="space-y-4 max-w-md mx-auto">
 			<h4 class="font-medium text-sm text-muted uppercase tracking-wide">
@@ -43,6 +54,20 @@
 			</UFormField>
 		</div>
 
+		<!-- Rekordbox Playlist -->
+		<div class="space-y-4 max-w-md mx-auto">
+			<h4 class="font-medium text-sm text-muted uppercase tracking-wide">
+				Rekordbox Playlist
+			</h4>
+			<UFormField label="Target Playlist" hint="Tracks will be added to this playlist after import">
+				<RekordboxPlaylistSelector
+					v-model="targetPlaylistId"
+					:default-new-name="playlistName"
+					@selected="handlePlaylistSelected"
+				/>
+			</UFormField>
+		</div>
+
 		<!-- Summary -->
 		<div class="p-4 rounded-lg bg-muted/30 max-w-md mx-auto">
 			<div class="flex items-center justify-between text-sm mb-2">
@@ -62,12 +87,35 @@
 </template>
 
 <script lang="ts" setup>
+	import type { PipelinePreset } from "~/types/pipeline";
 	import { PIPELINE } from "~/constants";
 
-	defineProps<{
+	const props = defineProps<{
 		tracksCount: number
 		playlistName: string
+		audioFormat: string
+		audioQuality: string
+		qualityCheckEnabled: boolean
+		autoApproveThreshold: string
+		normalizationEnabled: boolean
+		normalizationTargetLufs: string
 	}>();
+
+	const emit = defineEmits<{
+		"apply-preset": [preset: PipelinePreset]
+		"update:targetPlaylistId": [value: string | null]
+		"update:targetPlaylistName": [value: string | null]
+	}>();
+
+	const targetPlaylistId = ref<string | null>(null);
+	const targetPlaylistName = ref<string | null>(null);
+
+	function handlePlaylistSelected(playlist: { id: string | null; name: string }) {
+		targetPlaylistId.value = playlist.id;
+		targetPlaylistName.value = playlist.name || null;
+		emit("update:targetPlaylistId", playlist.id);
+		emit("update:targetPlaylistName", playlist.name || null);
+	}
 
 	const matchingConcurrency = defineModel<number>("matchingConcurrency", {
 		default: PIPELINE.DEFAULT_MATCHING_CONCURRENCY
@@ -75,4 +123,24 @@
 	const downloadConcurrency = defineModel<number>("downloadConcurrency", {
 		default: PIPELINE.DEFAULT_DOWNLOAD_CONCURRENCY
 	});
+
+	const currentPresetConfig = computed(() => ({
+		concurrency: {
+			matching: matchingConcurrency.value,
+			downloading: downloadConcurrency.value,
+			importing: PIPELINE.DEFAULT_IMPORT_CONCURRENCY
+		},
+		audioFormat: props.audioFormat,
+		audioQuality: props.audioQuality,
+		qualityCheckEnabled: props.qualityCheckEnabled,
+		autoApproveThreshold: props.autoApproveThreshold,
+		normalizationEnabled: props.normalizationEnabled,
+		normalizationTargetLufs: props.normalizationTargetLufs
+	}));
+
+	function applyPreset(preset: PipelinePreset) {
+		matchingConcurrency.value = preset.concurrency.matching;
+		downloadConcurrency.value = preset.concurrency.downloading;
+		emit("apply-preset", preset);
+	}
 </script>

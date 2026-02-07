@@ -3,6 +3,13 @@
 		class="flex items-center gap-3 p-3 rounded-lg border border-muted"
 		:class="{ 'opacity-60': item.status === 'skipped' }"
 	>
+		<!-- Drag handle for pending items -->
+		<UIcon
+			v-if="draggable"
+			name="lucide:grip-vertical"
+			class="size-4 text-muted cursor-grab shrink-0"
+		/>
+
 		<!-- Status icon -->
 		<div class="shrink-0">
 			<UIcon
@@ -29,6 +36,11 @@
 				v-else-if="item.status === 'skipped'"
 				name="lucide:skip-forward"
 				class="size-5 text-muted"
+			/>
+			<UIcon
+				v-else-if="item.status === 'awaiting_review'"
+				name="lucide:clock"
+				class="size-5 text-warning"
 			/>
 			<UIcon
 				v-else
@@ -71,10 +83,30 @@
 			{{ item.matchConfidence }}
 		</UBadge>
 
+		<!-- Awaiting review badge -->
+		<UBadge
+			v-if="item.status === 'awaiting_review'"
+			color="warning"
+			variant="subtle"
+			size="sm"
+		>
+			<UIcon name="lucide:clock" class="size-3 mr-1" />
+			review
+		</UBadge>
+
 		<!-- Error message -->
 		<div v-if="item.lastError && item.status === 'failed'" class="text-xs text-error max-w-[200px] truncate" :title="item.lastError">
 			{{ item.lastError }}
 		</div>
+
+		<!-- Re-match button -->
+		<UButton
+			v-if="canRematch"
+			variant="ghost"
+			size="xs"
+			icon="lucide:search"
+			@click="$emit('rematch', item.id)"
+		/>
 
 		<!-- Retry button -->
 		<UButton
@@ -101,12 +133,22 @@
 
 	const props = defineProps<{
 		item: TaskItem
+		draggable?: boolean
 	}>();
 
 	defineEmits<{
 		retry: [itemId: string]
 		remove: [itemId: string]
+		rematch: [itemId: string]
 	}>();
+
+	const canRematch = computed(() => {
+		return (props.item.status === "failed" && props.item.stage === "matching")
+			|| props.item.status === "skipped"
+			|| props.item.status === "awaiting_review"
+			|| props.item.matchConfidence === "low"
+			|| props.item.matchConfidence === "medium";
+	});
 
 	const stageColor = computed(() => {
 		switch (props.item.stage) {

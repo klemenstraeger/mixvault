@@ -2,7 +2,7 @@ export type PipelineStage = "matching" | "downloading" | "importing";
 
 export type TaskItemStatus
 	= | "pending" | "in_progress" | "completed"
-		| "failed" | "retrying" | "skipped";
+		| "failed" | "retrying" | "skipped" | "awaiting_review";
 
 export type BatchJobStatus
 	= | "pending" | "running" | "paused" | "completed" | "failed";
@@ -33,6 +33,11 @@ export interface TaskItem {
 	maxRetries: number
 	lastError: string | null
 	nextRetryAt: string | null
+	// Spotify artist for genre detection
+	spotifyArtistId?: string | null
+	// Source info
+	sourceType?: "spotify" | "local" | "url"
+	sourceUrl?: string | null
 	// Timestamps
 	createdAt: string
 	startedAt: string | null
@@ -48,6 +53,8 @@ export interface BatchJob {
 	concurrency: PipelineConcurrency
 	itemIds: string[]
 	progress: BatchProgress
+	targetPlaylistId?: string | null
+	targetPlaylistName?: string | null
 	createdAt: string
 	startedAt: string | null
 	completedAt: string | null
@@ -72,4 +79,17 @@ export interface BatchProgress {
 	matching: StageProgress
 	downloading: StageProgress
 	importing: StageProgress
+}
+
+export interface PipelinePreset {
+	id: string
+	name: string
+	concurrency: PipelineConcurrency
+	audioFormat: string
+	audioQuality: string
+	qualityCheckEnabled: boolean
+	autoApproveThreshold: string
+	normalizationEnabled: boolean
+	normalizationTargetLufs: string
+	createdAt: string
 }
