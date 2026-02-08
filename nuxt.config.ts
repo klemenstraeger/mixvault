@@ -34,7 +34,8 @@ export default defineNuxtConfig({
 																openaiApiKey: process.env.OPENAI_API_KEY || ""
 								},
 								colorMode: {
-																preference: "light"
+																preference: "system",
+																fallback: "dark"
 								},
 								css: [
 																"@/assets/css/main.css"

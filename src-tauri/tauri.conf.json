@@ -45,8 +45,8 @@
 		"windows": [
 			{
 				"title": "MixVault",
-				"width": 1366,
-				"height": 768,
+				"width": 1920,
+				"height": 1080,
 				"minWidth": 800,
 				"minHeight": 600,
 				"resizable": true,
@@ -57,7 +57,7 @@
 			"csp": null,
 			"assetProtocol": {
 				"enable": true,
-				"scope": ["$TEMP/**", "$APPDATA/**", "$HOME/**"]
+				"scope": ["$TEMP/**", "$APPDATA/**", "$HOME/**", "/Volumes/**"]
 			}
 		}
 	}

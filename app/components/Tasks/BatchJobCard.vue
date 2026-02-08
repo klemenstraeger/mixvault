@@ -105,13 +105,24 @@
 
 			<!-- Expanded track list -->
 			<div v-if="expanded" class="space-y-2 pt-2 max-h-[400px] overflow-y-auto">
-				<TasksTaskItemRow
-					v-for="item in batchItems"
+				<div
+					v-for="(item, index) in batchItems"
 					:key="item.id"
-					:item="item"
-					@retry="$emit('retryItem', $event)"
-					@remove="$emit('removeItem', $event)"
-				/>
+					:draggable="item.status === 'pending'"
+					:class="draggedItemIndex === index ? 'opacity-30' : ''"
+					@dragstart="item.status === 'pending' && onItemDragStart(index, $event)"
+					@dragover.prevent
+					@drop="onItemDrop(index)"
+					@dragend="draggedItemIndex = null"
+				>
+					<TasksTaskItemRow
+						:item="item"
+						:draggable="item.status === 'pending'"
+						@retry="$emit('retryItem', $event)"
+						@remove="$emit('removeItem', $event)"
+						@rematch="$emit('rematch', $event)"
+					/>
+				</div>
 			</div>
 		</div>
 	</UCard>
@@ -125,16 +136,37 @@
 		items: TaskItem[]
 	}>();
 
-	defineEmits<{
+	const emit = defineEmits<{
 		pause: [batchId: string]
 		resume: [batchId: string]
 		retryFailed: [batchId: string]
 		retryItem: [itemId: string]
 		removeBatch: [batchId: string]
 		removeItem: [itemId: string]
+		rematch: [itemId: string]
+		reorder: [batchId: string, itemIds: string[]]
 	}>();
 
 	const expanded = ref(false);
+	const draggedItemIndex = ref<number | null>(null);
+
+	function onItemDragStart(index: number, e: DragEvent) {
+		draggedItemIndex.value = index;
+		if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+	}
+
+	function onItemDrop(targetIndex: number) {
+		if (draggedItemIndex.value === null || draggedItemIndex.value === targetIndex) return;
+		const items = batchItems.value;
+		// Only allow reorder among pending items
+		if (items[draggedItemIndex.value]?.status !== "pending") return;
+
+		const ids = items.map((i) => i.id);
+		const [moved] = ids.splice(draggedItemIndex.value, 1);
+		if (moved !== undefined) ids.splice(targetIndex, 0, moved);
+		emit("reorder", props.batch.id, ids);
+		draggedItemIndex.value = null;
+	}
 
 	const failedCount = computed(() =>
 		props.items.filter((i) => i.status === "failed").length
@@ -143,7 +175,7 @@
 	const batchItems = computed(() =>
 		[...props.items].sort((a, b) => {
 			const stageOrder = { matching: 0, downloading: 1, importing: 2 };
-			const statusOrder = { in_progress: 0, retrying: 1, pending: 2, failed: 3, completed: 4, skipped: 5 };
+			const statusOrder = { in_progress: 0, awaiting_review: 1, retrying: 2, pending: 3, failed: 4, completed: 5, skipped: 6 };
 			const stageDiff = stageOrder[a.stage] - stageOrder[b.stage];
 			if (stageDiff !== 0) return stageDiff;
 			return (statusOrder[a.status] ?? 6) - (statusOrder[b.status] ?? 6);

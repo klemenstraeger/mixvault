@@ -48,6 +48,17 @@ pub struct DownloadRequest {
     pub title: String,
     pub artist: String,
     pub track_id: String,
+    pub source_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UrlMetadata {
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub duration_secs: Option<f64>,
+    pub thumbnail: Option<String>,
+    pub source_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -189,6 +200,52 @@ fn parse_progress(line: &str) -> Option<f32> {
     None
 }
 
+/// Normalize audio loudness using ffmpeg loudnorm filter (EBU R128)
+async fn normalize_audio(input_path: &str, target_lufs: f64) -> Result<(), String> {
+    let tmp_path = format!("{}.norm.tmp", input_path);
+
+    info!(
+        "Normalizing audio to {} LUFS: {}",
+        target_lufs, input_path
+    );
+
+    let output = Command::new("ffmpeg")
+        .arg("-y")
+        .arg("-i")
+        .arg(input_path)
+        .arg("-af")
+        .arg(format!(
+            "loudnorm=I={}:LRA=7:TP=-2",
+            target_lufs
+        ))
+        .arg("-ar")
+        .arg("44100")
+        .arg(&tmp_path)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .await
+        .map_err(|e| format!("Failed to run ffmpeg for normalization: {}", e))?;
+
+    if !output.status.success() {
+        // Clean up tmp file on failure
+        let _ = tokio::fs::remove_file(&tmp_path).await;
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!(
+            "Normalization failed: {}",
+            stderr.lines().last().unwrap_or("Unknown error")
+        ));
+    }
+
+    // Replace original with normalized version
+    tokio::fs::rename(&tmp_path, input_path)
+        .await
+        .map_err(|e| format!("Failed to replace file after normalization: {}", e))?;
+
+    info!("Normalization complete: {}", input_path);
+    Ok(())
+}
+
 /// Download a single track using yt-dlp with timeout
 #[tauri::command]
 pub async fn download_track(
@@ -197,6 +254,8 @@ pub async fn download_track(
     download_path: Option<String>,
     audio_format: Option<String>,
     _audio_quality: Option<String>,
+    normalize: Option<bool>,
+    normalize_target_lufs: Option<f64>,
 ) -> Result<DownloadResult, DownloadError> {
     info!(
         "Starting download: {} - {} (ID: {})",
@@ -212,11 +271,15 @@ pub async fn download_track(
     // Get download directory
     let output_dir = get_download_dir(download_path.as_deref())?;
 
-    // Build YouTube Music URL
-    let url = format!(
-        "https://music.youtube.com/watch?v={}",
-        request.youtube_id
-    );
+    // Use source_url if provided, otherwise build YouTube Music URL
+    let url = if let Some(ref source_url) = request.source_url {
+        source_url.clone()
+    } else {
+        format!(
+            "https://music.youtube.com/watch?v={}",
+            request.youtube_id
+        )
+    };
 
     // Build filename
     let filename = sanitize_filename(&format!("{} - {}", request.artist, request.title));
@@ -341,41 +404,52 @@ pub async fn download_track(
         let path_str = final_path.to_string_lossy().to_string();
 
         // Verify file exists
-        if !final_path.exists() {
+        let resolved_path = if !final_path.exists() {
             // Try to find any file with similar name
             debug!(
                 "Expected file not found at {:?}, searching for alternatives",
                 final_path
             );
+            let mut found: Option<String> = None;
             if let Ok(entries) = std::fs::read_dir(&output_dir) {
                 for entry in entries.flatten() {
                     let entry_name = entry.file_name().to_string_lossy().to_string();
                     if entry_name.starts_with(&filename) {
-                        let found_path = entry.path().to_string_lossy().to_string();
-                        info!("Download complete: {}", found_path);
-
-                        // Emit progress: complete
-                        let _ = app.emit(
-                            "download-progress",
-                            DownloadProgress {
-                                track_id: request.track_id.clone(),
-                                progress: 100.0,
-                                status: "completed".into(),
-                            },
-                        );
-
-                        return Ok(DownloadResult {
-                            success: true,
-                            track_id: request.track_id,
-                            local_path: Some(found_path),
-                            error: None,
-                        });
+                        found = Some(entry.path().to_string_lossy().to_string());
+                        break;
                     }
                 }
             }
-        }
+            found.unwrap_or(path_str)
+        } else {
+            path_str
+        };
 
-        info!("Download complete: {}", path_str);
+        info!("Download complete: {}", resolved_path);
+
+        // Normalize audio if requested
+        if normalize.unwrap_or(false) {
+            let target = normalize_target_lufs.unwrap_or(-14.0);
+            // Emit progress: normalizing
+            let _ = app.emit(
+                "download-progress",
+                DownloadProgress {
+                    track_id: request.track_id.clone(),
+                    progress: 95.0,
+                    status: "normalizing".into(),
+                },
+            );
+
+            match normalize_audio(&resolved_path, target).await {
+                Ok(()) => {
+                    info!("Audio normalized successfully: {}", resolved_path);
+                }
+                Err(e) => {
+                    // Non-fatal: log warning and continue
+                    error!("Audio normalization failed (continuing): {}", e);
+                }
+            }
+        }
 
         // Emit progress: complete
         let _ = app.emit(
@@ -390,7 +464,7 @@ pub async fn download_track(
         Ok(DownloadResult {
             success: true,
             track_id: request.track_id,
-            local_path: Some(path_str),
+            local_path: Some(resolved_path),
             error: None,
         })
     } else {
@@ -441,6 +515,8 @@ pub async fn download_tracks(
     download_path: Option<String>,
     audio_format: Option<String>,
     audio_quality: Option<String>,
+    normalize: Option<bool>,
+    normalize_target_lufs: Option<f64>,
 ) -> Result<Vec<DownloadResult>, DownloadError> {
     info!("Starting batch download of {} tracks", requests.len());
     let mut results = Vec::new();
@@ -460,6 +536,8 @@ pub async fn download_tracks(
             download_path.clone(),
             audio_format.clone(),
             audio_quality.clone(),
+            normalize,
+            normalize_target_lufs,
         )
         .await?;
 
@@ -479,6 +557,59 @@ pub async fn download_tracks(
     );
 
     Ok(results)
+}
+
+/// Extract metadata from a URL using yt-dlp --dump-json --no-download
+#[tauri::command]
+pub async fn extract_url_metadata(url: String) -> Result<UrlMetadata, DownloadError> {
+    info!("Extracting metadata from URL: {}", url);
+
+    if check_yt_dlp().await.is_none() {
+        return Err(DownloadError::YtDlpNotFound);
+    }
+
+    let output = Command::new("yt-dlp")
+        .arg("--dump-json")
+        .arg("--no-download")
+        .arg("--no-warnings")
+        .arg("--no-check-certificates")
+        .arg(&url)
+        .output()
+        .await
+        .map_err(|e| DownloadError::IoError(e.to_string()))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let error_detail = stderr
+            .lines()
+            .find(|line| line.contains("ERROR:"))
+            .unwrap_or(stderr.trim())
+            .trim()
+            .to_string();
+        return Err(DownloadError::DownloadFailed(
+            if error_detail.is_empty() {
+                "Failed to extract metadata from URL".to_string()
+            } else {
+                error_detail
+            },
+        ));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let json: serde_json::Value = serde_json::from_str(&stdout)
+        .map_err(|e| DownloadError::DownloadFailed(format!("Failed to parse metadata JSON: {}", e)))?;
+
+    Ok(UrlMetadata {
+        title: json["title"].as_str().map(|s| s.to_string()),
+        artist: json["channel"]
+            .as_str()
+            .or_else(|| json["uploader"].as_str())
+            .map(|s| s.to_string()),
+        album: json["album"].as_str().map(|s| s.to_string()),
+        duration_secs: json["duration"].as_f64(),
+        thumbnail: json["thumbnail"].as_str().map(|s| s.to_string()),
+        source_id: json["id"].as_str().map(|s| s.to_string()),
+    })
 }
 
 #[cfg(test)]

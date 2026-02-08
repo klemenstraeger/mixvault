@@ -19,17 +19,19 @@ export function useYouTube() {
 	async function searchTrack(
 		title: string,
 		artist: string,
-		limit: number = DEFAULTS.YOUTUBE_SEARCH_LIMIT
+		limit: number = DEFAULTS.YOUTUBE_SEARCH_LIMIT,
+		source: "youtube" | "soundcloud" = "youtube"
 	): Promise<YouTubeSearchResult[]> {
 		isSearching.value = true;
 		error.value = null;
 
 		try {
 			const query = `${artist} ${title}`.trim();
+			const searchPrefix = source === "soundcloud" ? `scsearch${limit}:` : `ytsearch${limit}:`;
 
-			// Use yt-dlp to search YouTube
+			// Use yt-dlp to search
 			const cmd = Command.create("yt-dlp", [
-				`ytsearch${limit}:${query}`,
+				`${searchPrefix}${query}`,
 				"--dump-json",
 				"--flat-playlist",
 				"--no-warnings",

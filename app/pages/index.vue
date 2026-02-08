@@ -53,6 +53,16 @@
 			</UCard>
 		</div>
 
+		<!-- Removed from Rekordbox Warning -->
+		<UAlert
+			v-if="stats.deletedFromRekordbox > 0"
+			color="warning"
+			icon="lucide:alert-triangle"
+			class="mb-6"
+			:title="`${stats.deletedFromRekordbox} track${stats.deletedFromRekordbox > 1 ? 's' : ''} removed from Rekordbox`"
+			description="These tracks were deleted from Rekordbox but still exist in MixVault. View them in the library to re-import."
+		/>
+
 		<!-- Quick Actions -->
 		<div class="grid md:grid-cols-2 gap-6 mb-6">
 			<!-- Spotify Connection -->
@@ -147,9 +157,60 @@
 							{{ systemStatus.openai ? 'Configured' : 'Not Set' }}
 						</UBadge>
 					</div>
+					<div class="flex items-center justify-between">
+						<span class="flex items-center gap-2">
+							<UIcon name="lucide:folder-search" class="size-4" />
+							Watch Folder
+						</span>
+						<UBadge :color="watchFolder.isWatching.value ? 'success' : 'neutral'" variant="subtle">
+							{{ watchFolder.isWatching.value ? 'Active' : 'Inactive' }}
+						</UBadge>
+					</div>
 				</div>
 			</UCard>
 		</div>
+
+		<!-- Scheduled Sync Status -->
+		<UCard v-if="autoSync.isEnabled.value" class="mb-6">
+			<template #header>
+				<div class="flex items-center justify-between">
+					<div class="flex items-center gap-2">
+						<UIcon name="lucide:clock" class="size-5 text-primary" />
+						<span class="font-semibold">Scheduled Sync</span>
+					</div>
+					<UBadge color="success" variant="subtle" size="sm">
+						Active
+					</UBadge>
+				</div>
+			</template>
+			<div class="space-y-3">
+				<div class="flex items-center justify-between text-sm">
+					<span class="text-muted">Monitoring</span>
+					<span class="font-medium">{{ autoSync.watchedPlaylists.value.length }} playlist{{ autoSync.watchedPlaylists.value.length !== 1 ? 's' : '' }}</span>
+				</div>
+				<div class="flex items-center justify-between text-sm">
+					<span class="text-muted">Next sync</span>
+					<span class="font-medium">
+						<template v-if="autoSync.isSyncing.value">Syncing now...</template>
+						<template v-else-if="autoSync.nextRunTime.value">{{ formatTimeUntil(autoSync.nextRunTime.value) }}</template>
+						<template v-else>Waiting...</template>
+					</span>
+				</div>
+				<div v-if="lastSyncInfo" class="flex items-center justify-between text-sm">
+					<span class="text-muted">Last sync</span>
+					<span class="font-medium">{{ lastSyncInfo }}</span>
+				</div>
+				<UButton
+					variant="outline"
+					size="sm"
+					icon="lucide:refresh-cw"
+					:loading="autoSync.isSyncing.value"
+					@click="autoSync.syncNow()"
+				>
+					Sync Now
+				</UButton>
+			</div>
+		</UCard>
 
 		<!-- Active Pipeline -->
 		<UCard v-if="pipelineStore.hasActiveBatch" class="mb-6">
@@ -191,6 +252,14 @@
 				</div>
 			</div>
 		</UCard>
+
+		<!-- Statistics Charts -->
+		<div v-if="stats.total >= 5" class="grid md:grid-cols-2 gap-6 mb-6">
+			<DashboardImportChart />
+			<DashboardFormatPieChart />
+			<DashboardBpmHistogram />
+			<DashboardKeyWheel />
+		</div>
 
 		<!-- Recent Activity -->
 		<UCard>
@@ -237,6 +306,8 @@
 </template>
 
 <script lang="ts" setup>
+	import { SETTINGS_KEYS } from "~/types/track";
+
 	const tracksStore = useTracksStore();
 	const pipelineStore = usePipelineStore();
 	const spotify = useSpotify();
@@ -244,9 +315,33 @@
 	const downloader = useDownloader();
 	const matcher = useAIMatcher();
 	const trackStatus = useTrackStatus();
+	const autoSync = useAutoSync();
+	const watchFolder = useWatchFolder();
 
 	const stats = computed(() => tracksStore.stats);
 	const recentTracks = computed(() => tracksStore.tracks.slice(0, 5));
+
+	const lastSyncInfo = computed(() => {
+		const lastRun = tracksStore.settings[SETTINGS_KEYS.AUTO_SYNC_LAST_RUN];
+		if (!lastRun) return null;
+		const date = new Date(lastRun);
+		const diff = Date.now() - date.getTime();
+		const hours = Math.floor(diff / 3600000);
+		const minutes = Math.floor((diff % 3600000) / 60000);
+		if (hours > 0) return `${hours}h ago`;
+		return `${minutes}m ago`;
+	});
+
+	function formatTimeUntil(date: Date): string {
+		const now = Date.now();
+		const diff = date.getTime() - now;
+		if (diff <= 0) return "now";
+		const minutes = Math.floor(diff / 60000);
+		const hours = Math.floor(minutes / 60);
+		const mins = minutes % 60;
+		if (hours > 0) return `in ${hours}h ${mins}m`;
+		return `in ${mins}m`;
+	}
 
 	const systemStatus = reactive({
 		ytdlp: false,

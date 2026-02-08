@@ -7,9 +7,12 @@ use tauri::{
 };
 use tracing::{error, info, warn};
 
+mod analysis;
 mod download;
+mod metadata;
 mod rekordbox;
 mod spectrogram;
+mod watcher;
 
 pub fn run() {
     // Fix PATH env so GUI apps can find Homebrew binaries (yt-dlp, ffmpeg)
@@ -81,16 +84,31 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            analysis::analyze_track,
+            analysis::generate_waveform,
             rekordbox::check_rekordbox_status,
             rekordbox::get_rekordbox_tracks,
             rekordbox::is_rekordbox_running,
             rekordbox::import_tracks_to_rekordbox,
+            rekordbox::update_rekordbox_track,
+            rekordbox::get_rekordbox_playlists,
+            rekordbox::create_rekordbox_playlist,
+            rekordbox::add_tracks_to_rekordbox_playlist,
+            rekordbox::remove_track_from_rekordbox_playlist,
+            rekordbox::get_rekordbox_playlist_tracks,
+            rekordbox::get_track_cue_points,
+            rekordbox::set_track_cue_point,
+            rekordbox::delete_track_cue_point,
             download::check_download_dependencies,
             download::download_track,
             download::download_tracks,
             download::get_download_path,
             spectrogram::analyze_audio_quality,
             spectrogram::quick_quality_check,
+            metadata::extract_metadata,
+            download::extract_url_metadata,
+            watcher::start_folder_watch,
+            watcher::stop_folder_watch,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
